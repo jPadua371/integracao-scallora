@@ -1,0 +1,67 @@
+{% load static %}
+<aside class="app-sidebar d-flex flex-column" aria-label="Navegação principal" data-user-theme="{{ scallora_user_theme|default:'light' }}">
+  <a href="{% url 'home' %}" class="app-sidebar-brand" title="Scallora — painel">
+    <span class="app-sidebar-logo"><i class="bi bi-graph-up-arrow"></i></span>
+    <span class="brand-text">Scallora</span>
+  </a>
+
+  <div class="sidebar-title text-uppercase small">Workspace</div>
+  <nav aria-label="Workspace">
+    <a class="nav-link {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'home' %}"><i class="bi bi-grid-1x2-fill"></i><span class="nav-label">Visão geral</span></a>
+    <a class="nav-link {% if request.resolver_match.namespace == 'notifications' %}active{% endif %}" href="{% url 'notifications:list' %}"><i class="bi bi-bell"></i><span class="nav-label">Notificações</span>{% if notification_unread_count %}<span class="badge rounded-pill text-bg-danger ms-auto">{{ notification_unread_count }}</span>{% endif %}</a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'coleta_geral' %}active{% endif %}" href="{% url 'coleta_geral' %}"><i class="bi bi-radar"></i><span class="nav-label">Coleta geral</span></a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'produtos_quentes' %}active{% endif %}" href="{% url 'produtos_quentes' %}"><i class="bi bi-box-seam"></i><span class="nav-label">Produtos</span></a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'ofertas' or request.resolver_match.url_name == 'templates_oferta' %}active{% endif %}" href="{% url 'templates_oferta' %}"><i class="bi bi-tags"></i><span class="nav-label">Ofertas e templates</span></a>
+  </nav>
+
+  <div class="sidebar-title text-uppercase small">Ferramentas</div>
+  <nav aria-label="Ferramentas avançadas">
+    <button type="button" class="nav-link sidebar-disclosure {% if request.resolver_match.namespace == 'ads_manager' or request.resolver_match.namespace == 'ltv' or request.resolver_match.namespace == 'cpa' or request.resolver_match.namespace == 'roi' or request.resolver_match.namespace == 'integrations' or request.resolver_match.namespace == 'reports' %}active{% endif %}"
+            data-sidebar-section-toggle="advanced" data-active="{% if request.resolver_match.namespace == 'ads_manager' or request.resolver_match.namespace == 'ltv' or request.resolver_match.namespace == 'cpa' or request.resolver_match.namespace == 'roi' or request.resolver_match.namespace == 'integrations' or request.resolver_match.namespace == 'reports' %}true{% else %}false{% endif %}"
+            aria-controls="advancedSidebarItems" aria-expanded="{% if request.resolver_match.namespace == 'ads_manager' or request.resolver_match.namespace == 'ltv' or request.resolver_match.namespace == 'cpa' or request.resolver_match.namespace == 'roi' or request.resolver_match.namespace == 'integrations' or request.resolver_match.namespace == 'reports' %}true{% else %}false{% endif %}">
+      <i class="bi bi-chevron-double-down"></i><span class="nav-label">Avançado</span><i class="bi bi-chevron-down disclosure-chevron"></i>
+    </button>
+    <a class="nav-link {% if request.resolver_match.url_name == 'advanced_metrics' %}active{% endif %}" href="{% url 'advanced_metrics' %}"><i class="bi bi-info-square"></i><span class="nav-label">Métricas avançadas</span></a>
+    <a class="nav-link {% if request.resolver_match.namespace == 'reports' %}active{% endif %}" href="{% url 'reports:history' %}"><i class="bi bi-file-earmark-pdf"></i><span class="nav-label">Relatórios PDF</span></a>
+    <div class="sidebar-subnav" id="advancedSidebarItems" data-sidebar-section="advanced" {% if request.resolver_match.namespace != 'ads_manager' and request.resolver_match.namespace != 'ltv' and request.resolver_match.namespace != 'cpa' and request.resolver_match.namespace != 'roi' and request.resolver_match.namespace != 'integrations' and request.resolver_match.namespace != 'reports' %}hidden{% endif %}>
+      <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'ads_manager' %}active{% endif %}" href="{% url 'ads_manager:dashboard' %}">
+        <i class="bi bi-megaphone"></i><span class="nav-label">Tráfego Pago</span>
+      </a>
+      <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'ltv' %}active{% endif %}" href="{% url 'ltv:dashboard' %}">
+        <i class="bi bi-graph-up"></i><span class="nav-label">LTV Manager</span>
+      </a>
+      <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'cpa' %}active{% endif %}" href="{% url 'cpa:dashboard' %}">
+        <i class="bi bi-bullseye"></i><span class="nav-label">CPA Manager</span>
+      </a>
+      <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'roi' %}active{% endif %}" href="{% url 'roi:dashboard' %}">
+        <i class="bi bi-cash-coin"></i><span class="nav-label">ROI Manager</span>
+      </a>
+      <a class="nav-link nav-sub-link {% if request.resolver_match.namespace == 'integrations' %}active{% endif %}" href="{% url 'integrations:dashboard' %}">
+        <i class="bi bi-plug"></i><span class="nav-label">Central de Integrações</span>
+      </a>
+    </div>
+  </nav>
+
+  <div class="sidebar-title text-uppercase small">Marketplaces</div>
+  <nav aria-label="Marketplaces">
+    <a class="nav-link {% if request.resolver_match.namespace == 'integrations' %}active{% endif %}" href="{% url 'integrations:dashboard' %}"><i class="bi bi-plug"></i><span class="nav-label">Conexões e importações</span></a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'magalu_bot' %}active{% endif %}" href="{% url 'magalu_bot' %}"><i class="bi bi-shop"></i><span class="nav-label">Coletor local Magalu</span></a>
+  </nav>
+
+  <div class="sidebar-footer mt-auto border-top pt-3">
+    <a href="{% url 'perfil' %}" class="user-chip text-decoration-none" title="Meu perfil">
+      {% if user.perfil_local.foto %}<img src="{{ user.perfil_local.foto.url }}" class="user-avatar" alt="Foto de perfil">{% else %}<span class="user-avatar">{{ user.first_name|default:user.username|first|upper }}</span>{% endif %}
+      <span class="user-meta"><span class="user-name">{{ user.first_name|default:user.username }}</span><span class="user-role">Conta pessoal</span></span>
+    </a>
+    <button type="button" class="sidebar-action" data-theme-toggle aria-label="Usar tema escuro" title="Usar tema escuro"><i class="bi bi-moon-stars"></i><span class="action-label">Tema escuro</span></button>
+    <a href="{% url 'perfil' %}" class="sidebar-action text-decoration-none"><i class="bi bi-person-circle"></i><span class="action-label">Meu perfil</span></a>
+    <a href="{% url 'configuracoes' %}" class="sidebar-action text-decoration-none"><i class="bi bi-gear"></i><span class="action-label">Configurações</span></a>
+    {% if ferramentas_desenvolvimento_disponiveis %}<a href="{% url 'painel_testes' %}" class="sidebar-action text-decoration-none"><i class="bi bi-clipboard2-check"></i><span class="action-label">Testes (local)</span></a>{% endif %}
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="sidebar-action"><i class="bi bi-box-arrow-right"></i><span class="action-label">Sair</span></button>
+    </form>
+    <button type="button" class="sidebar-action sidebar-collapse" data-sidebar-toggle aria-expanded="true" title="Recolher menu"><i class="bi bi-layout-sidebar"></i><span class="action-label">Recolher menu</span></button>
+  </div>
+</aside>
+<script src="{% static 'core/dashboard-ui.js' %}" defer></script>

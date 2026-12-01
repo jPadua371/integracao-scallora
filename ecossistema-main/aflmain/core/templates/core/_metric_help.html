@@ -1,0 +1,10 @@
+{% comment %}Componente reutilizável de explicação de métrica/termo técnico.
+Uso: include com help_title e help_text; help_formula opcional.{% endcomment %}
+<details class="metric-help">
+  <summary aria-label="Ajuda: {{ help_title }}" title="Ajuda: {{ help_title }}"><span aria-hidden="true">?</span></summary>
+  <div class="metric-help-panel" role="note">
+    <strong>{{ help_title }}</strong>
+    <p>{{ help_text }}</p>
+    {% if help_formula %}<p class="metric-help-formula"><b>Fórmula / regra:</b> {{ help_formula }}</p>{% endif %}
+  </div>
+</details>

@@ -1,0 +1,48 @@
+{% extends "roi/base.html" %}
+{% block title %}Visão geral · ROI Manager{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">CENTRAL DE INTELIGÊNCIA FINANCEIRA</p>
+    <h1>Visão geral</h1>
+    <p class="subtitle">Acompanhe a saúde financeira da sua operação de afiliados.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'roi:expense_create' %}">＋ Investimento</a>
+    <a class="button" href="{% url 'roi:commission_create' %}">＋ Comissão</a>
+  </div>
+</header>
+
+<form class="filters" method="get">
+  <label>Período inicial<input type="date" name="inicio" value="{{ start|default:'' }}"></label>
+  <label>Período final<input type="date" name="fim" value="{{ end|default:'' }}"></label>
+  <label>Marketplace<select name="marketplace"><option value="">Todos os marketplaces</option>{% for m in marketplaces %}<option value="{{ m.id }}" {% if selected_marketplace == m.id|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>
+  <button class="button" type="submit">Aplicar filtros</button>
+  <a class="button secondary" href="{% url 'roi:dashboard' %}">Limpar</a>
+</form>
+
+<section class="cards" aria-label="Indicadores financeiros">
+  <article class="metric"><div class="metric-label"><span class="metric-icon">◎</span>Comissões aprovadas</div><strong>{% if approved_count %}R$ {{ approved|floatformat:2 }}{% else %}—{% endif %}</strong><small>{% if approved_count %}Receita efetivamente aprovada{% else %}Sem comissão aprovada no período{% endif %}</small></article>
+  <article class="metric"><div class="metric-label"><span class="metric-icon">↗</span>Investimento total</div><strong>{% if expense_count %}R$ {{ investment|floatformat:2 }}{% else %}—{% endif %}</strong><small>{% if expense_count %}Despesas registradas no período{% else %}Sem despesas registradas no período{% endif %}</small></article>
+  <article class="metric {% if profit_status == 'available' and profit < 0 %}negative{% endif %}"><div class="metric-label"><span class="metric-icon">⌁</span>Resultado operacional{% include "core/_metric_help.html" with help_title="Resultado operacional do ROI Manager" help_text="Comissões aprovadas menos despesas registradas neste módulo. Não incorpora automaticamente gastos CPA, reembolsos ou outros domínios." %}</div><strong>{% if profit_status == 'available' %}R$ {{ profit|floatformat:2 }}{% else %}—{% endif %}</strong><small>{% if profit_status == 'available' %}Comissões aprovadas menos despesas{% elif profit_status == 'no_data' %}Sem lançamentos no período{% else %}Exige comissão aprovada e despesa registrada{% endif %}</small></article>
+  <article class="metric"><div class="metric-label"><span class="metric-icon">％</span>Retorno sobre investimento{% include "core/_metric_help.html" with help_title="ROI — Retorno sobre investimentos" help_text="Neste módulo, usa o resultado operacional local do ROI Manager. Não é lucro líquido consolidado." help_formula="Resultado operacional do ROI Manager ÷ despesas registradas × 100." %}</div><strong>{% if roi_status == 'available' %}{{ roi|floatformat:2 }}%{% else %}—{% endif %}</strong><small>{% if roi_status == 'no_data' %}Sem lançamentos no período{% elif roi_status == 'insufficient_data' %}Exige comissão aprovada e despesa registrada{% elif roi_status == 'undefined' %}Investimento zero: ROI indefinido{% else %}ROI sobre comissões aprovadas{% endif %}</small></article>
+  <article class="metric"><div class="metric-label"><span class="metric-icon">◷</span>Comissões pendentes</div><strong>{% if pending_count %}R$ {{ pending|floatformat:2 }}{% else %}—{% endif %}</strong><small>Não entram na receita realizada</small></article>
+  <article class="metric"><div class="metric-label"><span class="metric-icon">●</span>Semáforo financeiro</div><strong><span class="status {% if profit_status != 'available' or roi_status != 'available' %}insufficient{% elif result.status == 'positive' %}positive{% elif result.status == 'negative' %}negative{% else %}break_even{% endif %}">{% if profit_status != 'available' or roi_status != 'available' %}Dados insuficientes{% elif result.status == 'positive' %}Resultado positivo{% elif result.status == 'negative' %}Resultado negativo{% else %}Ponto de equilíbrio{% endif %}</span></strong><small>Leitura restrita aos registros do ROI Manager</small></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><div><p class="eyebrow">ACOMPANHAMENTO</p><h2>Movimentações recentes</h2></div></div>
+  <div class="split">
+    <div>
+      <div class="panel-heading"><h3>Investimentos</h3><a href="{% url 'roi:expenses' %}">Ver todos →</a></div>
+      {% for x in expenses %}<p class="entry"><span>{{ x.date|date:"d/m/Y" }} · {{ x.description }}</span><b class="negative">− R$ {{ x.amount|floatformat:2 }}</b></p>
+      {% empty %}<div class="empty-state"><div class="empty-icon">↗</div><strong>Nenhum investimento cadastrado</strong><span>Registre custos para acompanhar seu ROI.</span></div>{% endfor %}
+    </div>
+    <div>
+      <div class="panel-heading"><h3>Comissões</h3><a href="{% url 'roi:commissions' %}">Ver todas →</a></div>
+      {% for x in commissions %}<p class="entry"><span>{{ x.commission_date|date:"d/m/Y" }} · {{ x.marketplace }}</span><b>R$ {{ x.amount|floatformat:2 }} · {{ x.get_status_display }}</b></p>
+      {% empty %}<div class="empty-state"><div class="empty-icon">◎</div><strong>Nenhuma comissão cadastrada</strong><span>Adicione comissões para medir os resultados.</span></div>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Segurança da conta — Scallora</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="{% static 'core/ui-loader.css' %}"><link rel="stylesheet" href="{% static 'core/sidebar.css' %}">
+<style>.security-card{background:#15191f;border:1px solid #343a40;border-radius:1rem}.totp-qr{background:#fff;border-radius:.6rem;padding:.5rem;max-width:220px;width:100%;height:auto}.totp-secret{font-family:monospace;overflow-wrap:anywhere;user-select:all}</style>
+</head>
+<body class="has-app-sidebar bg-black text-light">
+{% include "core/_sidebar.html" %}<div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+<main class="container py-5" style="max-width:1050px">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><div><div class="text-uppercase text-secondary small">Conta</div><h1 class="h2 mb-1">Segurança da conta</h1><p class="text-secondary mb-0">Segundo fator, dispositivos confiáveis e atividade recente.</p></div><a href="{% url 'perfil' %}" class="btn btn-outline-light">Voltar ao perfil</a></div>
+  {% include 'core/_alertas.html' %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
+  <section class="security-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h2 class="h5 mb-0">Autenticação em duas etapas (TOTP)</h2>{% if security.totp_enabled %}<span class="badge text-bg-success">Ativada</span>{% else %}<span class="badge text-bg-secondary">Desativada</span>{% endif %}</div>
+    <p class="text-secondary mt-2">Use um aplicativo autenticador compatível com TOTP. A ativação só é concluída depois da confirmação de um código válido.</p>
+    {% if configuration_error %}<div class="alert alert-danger">{{ configuration_error }}</div>{% endif %}
+    {% if security.totp_enabled %}
+      <form method="post" action="{% url 'security_totp_disable' %}" class="row g-3 mt-2">{% csrf_token %}
+        <div class="col-md-5"><label class="form-label" for="disable_password">Senha atual</label><input class="form-control" type="password" name="current_password" id="disable_password" autocomplete="current-password" required></div>
+        <div class="col-md-4"><label class="form-label" for="disable_code">Código TOTP</label><input class="form-control" type="text" name="totp_code" id="disable_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+        <div class="col-md-3 d-flex align-items-end"><button class="btn btn-outline-danger w-100" type="submit">Desativar 2FA</button></div>
+      </form>
+    {% elif pending_valid %}
+      <div class="row g-4 align-items-start mt-2"><div class="col-md-4">{% if qr_data_uri %}<img src="{{ qr_data_uri }}" class="totp-qr" alt="QR Code para configurar o aplicativo autenticador">{% else %}<div class="alert alert-warning">QR Code indisponível. Use a chave manual.</div>{% endif %}</div>
+        <div class="col-md-8"><p class="mb-2">Escaneie o QR Code ou cadastre a chave manual no autenticador:</p><p class="totp-secret bg-dark border border-secondary rounded p-3">{{ pending_secret }}</p><p class="small text-warning">A configuração expira em {{ security.totp_pending_expires_at|date:'d/m/Y H:i' }}. Não compartilhe esta chave.</p>
+          <form method="post" action="{% url 'security_totp_confirm' %}" class="row g-2">{% csrf_token %}<div class="col-sm-7"><label class="form-label" for="setup_code">Código exibido pelo aplicativo</label><input class="form-control" id="setup_code" name="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div><div class="col-sm-5 d-flex align-items-end"><button type="submit" class="btn btn-success w-100">Confirmar e ativar</button></div></form>
+        </div></div>
+    {% else %}
+      <form method="post" action="{% url 'security_totp_start' %}" class="row g-3 mt-2">{% csrf_token %}<div class="col-md-6"><label class="form-label" for="setup_password">Confirme sua senha atual</label><input class="form-control" type="password" name="current_password" id="setup_password" autocomplete="current-password" required></div><div class="col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-success w-100">Iniciar configuração</button></div></form>
+    {% endif %}
+  </section>
+  <section class="security-card p-4 mb-4"><h2 class="h5">Dispositivos confiáveis</h2><p class="text-secondary small">A confiança expira automaticamente. Revogar um dispositivo interrompe o acesso por ele.</p>
+    {% if devices %}<div class="table-responsive"><table class="table table-dark table-hover align-middle"><thead><tr><th>Dispositivo</th><th>Tipo</th><th>Último uso</th><th>Expira em</th><th>Estado</th><th></th></tr></thead><tbody>
+      {% for device in devices %}<tr><td>{{ device.label }}</td><td>{{ device.get_device_type_display }}</td><td>{{ device.last_used_at|date:'d/m/Y H:i'|default:'—' }}</td><td>{{ device.expires_at|date:'d/m/Y H:i' }}</td><td>{% if device.revoked_at %}<span class="text-danger">Revogado</span>{% elif device.expires_at <= now %}<span class="text-secondary">Expirado</span>{% else %}<span class="text-success">Ativo</span>{% endif %}</td><td>{% if not device.revoked_at and device.expires_at > now %}<form method="post" action="{% url 'security_device_revoke' device.id %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger">Revogar</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="text-secondary mb-0">Nenhum dispositivo cadastrado.</p>{% endif %}
+  </section>
+  <section class="security-card p-4"><h2 class="h5">Atividade de segurança</h2><p class="text-secondary small">O histórico registra apenas o tipo do evento e a data; senhas e códigos de autenticação não são armazenados.</p>
+    {% if events %}<div class="table-responsive"><table class="table table-dark table-sm"><thead><tr><th>Evento</th><th>Data</th></tr></thead><tbody>{% for event in events %}<tr><td>{{ event.get_event_type_display }}</td><td>{{ event.created_at|date:'d/m/Y H:i:s' }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-secondary mb-0">Nenhum evento registrado.</p>{% endif %}
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script><script src="{% static 'core/ui-loader.js' %}"></script>
+</body></html>

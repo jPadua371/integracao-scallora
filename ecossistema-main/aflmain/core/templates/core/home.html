@@ -1,0 +1,519 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light" data-app-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scallora — Visão geral</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+  <style>
+    :root { --bg:#08090b; --panel:#12151a; --border:#29313a; --muted:#8b95a1; --brand:#2ecc71; }
+    body { background:var(--bg); color:#fff; min-height:100vh; }
+    .main { padding:28px; }
+    .metric,.chart-card,.last-card { background:var(--panel); border:1px solid var(--border); border-radius:18px; }
+    .metric { padding:20px; height:100%; }
+    .metric-value { font-size:2rem; font-weight:800; }
+    .metric-label { color:var(--muted); font-size:.88rem; }
+    .chart { min-height:360px; }
+    .opportunity-card { background:var(--panel); border:1px solid var(--border); border-radius:22px; padding:24px; min-height:100%; }
+    .thermometer { position:relative; width:58px; height:300px; margin:18px auto; border-radius:32px; border:4px solid #343b45; background:linear-gradient(to top,#2980b9 0%,#32c5d2 25%,#f1c40f 58%,#e67e22 78%,#e74c3c 100%); box-shadow:inset 0 0 18px rgba(0,0,0,.45); }
+    .thermometer::after { content:''; position:absolute; width:82px; height:82px; border-radius:50%; left:50%; bottom:-31px; transform:translateX(-50%); background:#e74c3c; border:4px solid #343b45; z-index:1; }
+    .thermometer-marker { position:absolute; left:calc(100% + 12px); bottom:calc(var(--score) * 1%); transform:translateY(50%); white-space:nowrap; font-size:.75rem; font-weight:700; padding:5px 8px; border-radius:8px; background:#fff; color:#111; }
+    .thermometer-marker::before { content:''; position:absolute; right:100%; top:50%; transform:translateY(-50%); border:6px solid transparent; border-right-color:#fff; }
+    .execution-state { font-size:.76rem; letter-spacing:.04em; text-transform:uppercase; }
+    .chief-product-card { background:linear-gradient(135deg, rgba(46,204,113,.10), rgba(43,122,236,.06)); border:1px solid rgba(46,204,113,.28); border-radius:18px; }
+    .chief-product-image, .chief-product-placeholder { width:88px; height:88px; object-fit:contain; border-radius:14px; background:#fff; padding:7px; }
+    .chief-product-placeholder { display:flex; align-items:center; justify-content:center; color:#8a939d; font-size:2rem; }
+    .chief-reason { max-width:360px; padding:9px 12px; border-radius:12px; background:rgba(0,0,0,.18); }
+    .thermometer-category-box { border-top:1px solid var(--border); margin-top:18px; padding-top:16px; text-align:left; }
+    .dashboard-message { min-height:24px; }
+    .global-filter-card { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:18px; }
+    .global-filter-card .form-label { color:var(--muted); font-size:.82rem; }
+    .overview-note { color:var(--muted); font-size:.78rem; line-height:1.4; }
+    .financial-card { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px; height:100%; }
+    .financial-meter { height:18px; border-radius:99px; position:relative; margin:42px 4px 38px; background:#2b313a; border:1px solid #454e59; }
+    .financial-meter-fill { height:100%; border-radius:99px; width:var(--meter-value); }
+    .financial-meter[data-tone="red"] .financial-meter-fill { background:#dc3545; }
+    .financial-meter[data-tone="yellow"] .financial-meter-fill { background:#f0ad25; }
+    .financial-meter[data-tone="green"] .financial-meter-fill { background:#24a36a; }
+    .financial-meter-marker { position:absolute; top:-34px; transform:translateX(-50%); font-size:.72rem; color:#fff; white-space:nowrap; text-align:center; }
+    .financial-meter-marker::after { content:''; display:block; width:2px; height:43px; background:#fff; margin:4px auto 0; opacity:.85; }
+    .financial-meter-legend { display:flex; flex-wrap:wrap; gap:14px; font-size:.78rem; color:var(--muted); }
+    .financial-product-image { width:94px; height:94px; object-fit:contain; background:#fff; padding:7px; border-radius:14px; }
+    .financial-product-placeholder { width:94px; height:94px; display:grid; place-items:center; background:#20252c; border-radius:14px; color:var(--muted); font-size:2rem; }
+    .financial-status { font-size:.82rem; color:var(--muted); }
+    @media(max-width: 900px) {
+      .main { padding:20px; }
+    }
+  </style>
+<link rel="stylesheet" href="{% static 'core/ui-loader.css' %}">
+<link rel="stylesheet" href="{% static 'core/sidebar.css' %}">
+<link rel="stylesheet" href="{% static 'core/metric-help.css' %}">
+</head>
+<body class="has-app-sidebar">
+<div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+{% include "core/_sidebar.html" %}
+
+
+<main class="main">
+  {% include "core/_alertas.html" %}
+  <div id="runtimeWarnings"></div>
+  {% for message in messages %}<div class="alert alert-success alert-dismissible fade show js-auto-dismiss-success" role="alert"><i class="bi bi-check-circle-fill me-2"></i>{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button></div>{% endfor %}
+  <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <div class="page-eyebrow mb-2">Painel operacional</div>
+      <h1 class="page-title h2 mb-1">Olá, {{ user.first_name|default:user.username }}</h1>
+      <p class="text-secondary mb-0">Acompanhe seus links afiliados e as oportunidades coletadas.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'magalu_bot' %}" class="btn btn-outline-light"><i class="bi bi-shop me-2"></i>Central Magalu</a>
+      <a href="{% url 'coleta_geral' %}" class="btn btn-primary"><i class="bi bi-play-fill me-2"></i>Ir para coleta</a>
+    </div>
+  </div>
+
+  <section class="last-card p-3 p-md-4 my-4" aria-labelledby="notificationsPreviewTitle">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div><div class="page-eyebrow mb-1">CENTRAL DE NOTIFICAÇÕES</div><h2 class="h5 mb-0" id="notificationsPreviewTitle">Alertas recentes</h2></div>
+      <a class="btn btn-sm btn-outline-light" href="{% url 'notifications:list' %}">Ver todas{% if notification_unread_count %} ({{ notification_unread_count }} não lidas){% endif %}</a>
+    </div>
+    {% if notifications_preview %}
+      <div class="d-grid gap-2">
+      {% for notification in notifications_preview %}
+        <a href="{% url 'notifications:detail' notification.pk %}" class="text-decoration-none text-reset p-3 rounded-3 border border-secondary-subtle d-flex flex-wrap justify-content-between gap-2">
+          <span><span class="badge {% if notification.severity == 'danger' %}text-bg-danger{% elif notification.severity == 'warning' %}text-bg-warning{% else %}text-bg-info{% endif %} me-2">{{ notification.get_kind_display }}</span><strong>{{ notification.title }}</strong><span class="d-block small text-secondary mt-1">{{ notification.message }}</span></span>
+          <span class="small text-secondary">{{ notification.occurred_at|date:'d/m H:i' }}{% if not notification.is_read %} · Não lida{% endif %}{% if notification.is_resolved %} · Resolvida{% endif %}</span>
+        </a>
+      {% endfor %}
+      </div>
+    {% else %}<p class="text-secondary small mb-0">Nenhum alerta registrado. Quando houver uma meta alcançada, transição de prejuízo ou falha de integração, ela aparecerá aqui.</p>{% endif %}
+  </section>
+
+  <section class="global-filter-card my-4" aria-labelledby="globalFiltersTitle">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <div class="page-eyebrow mb-1">VISÃO PANORÂMICA</div>
+        <h2 class="h5 mb-1" id="globalFiltersTitle">Filtros globais</h2>
+        <p class="small text-secondary mb-0">Período: {{ dashboard_period_label }}. Cada domínio aplica somente dimensões disponíveis em sua fonte.</p>
+      </div>
+      <a class="btn btn-sm btn-outline-light" href="{% url 'home' %}"><i class="bi bi-arrow-counterclockwise me-1"></i>Limpar filtros</a>
+    </div>
+    <form method="get" class="row g-3 align-items-end">
+      {% if categoria_termometro %}<input type="hidden" name="categoria_termometro" value="{{ categoria_termometro }}">{% endif %}
+      <div class="col-6 col-lg-2">
+        <label for="dashboardStartDate" class="form-label">Data inicial</label>
+        <input class="form-control bg-dark text-white border-secondary" id="dashboardStartDate" name="start_date" type="date" value="{% if dashboard_filters.start_date %}{{ dashboard_filters.start_date|date:'Y-m-d' }}{% endif %}">
+      </div>
+      <div class="col-6 col-lg-2">
+        <label for="dashboardEndDate" class="form-label">Data final</label>
+        <input class="form-control bg-dark text-white border-secondary" id="dashboardEndDate" name="end_date" type="date" value="{% if dashboard_filters.end_date %}{{ dashboard_filters.end_date|date:'Y-m-d' }}{% endif %}">
+      </div>
+      <div class="col-6 col-lg-3">
+        <label for="dashboardPlatform" class="form-label">Plataforma</label>
+        <select class="form-select bg-dark text-white border-secondary" id="dashboardPlatform" name="platform">
+          <option value="">Todas as plataformas</option>
+          {% for option in dashboard_filters.platform_options %}<option value="{{ option }}" {% if dashboard_filters.platform == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-3">
+        <label for="dashboardNiche" class="form-label">Nicho</label>
+        <select class="form-select bg-dark text-white border-secondary" id="dashboardNiche" name="niche">
+          <option value="">Todos os nichos</option>
+          {% for option in dashboard_filters.niche_options %}<option value="{{ option }}" {% if dashboard_filters.niche == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-1 d-grid"><button class="btn btn-success" type="submit"><i class="bi bi-funnel me-1"></i>Aplicar</button></div>
+      <div class="col-6 col-lg-1 d-grid"><button class="btn btn-outline-light" type="submit" name="all_time" value="1" formnovalidate>Histórico</button></div>
+    </form>
+    {% if dashboard_filters.errors %}<div class="alert alert-warning mt-3 mb-0">{% for error in dashboard_filters.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+    {% if active_filter_labels %}<div class="small text-secondary mt-3">Filtros de rótulo selecionados: {{ active_filter_labels|join:', ' }}. Correspondência exata por nome; não cria vínculo entre cadastros de módulos diferentes.</div>{% endif %}
+  </section>
+
+  <div class="row g-4 mb-4">
+    <div class="col-xl-3">
+      <section class="opportunity-card text-center">
+        <div class="text-secondary small">Experimental</div>
+        <h2 class="h5 fw-bold mb-0">Termômetro de Oportunidade</h2>
+        <div class="thermometer" style="--score: {{ oportunidade.score }}" aria-label="Oportunidade {{ oportunidade.score }} de 100">
+          <span class="thermometer-marker">{{ oportunidade.score }}%</span>
+        </div>
+        <div class="mt-5 fw-bold">{{ oportunidade.label }}</div>
+        <div class="text-secondary small">{{ oportunidade.reason }}</div>
+        <div class="text-secondary small mt-1">{{ oportunidade.local_time|date:"H:i" }} · {{ oportunidade.timezone_name }}</div>
+
+        <div class="thermometer-category-box">
+          <label for="categoriaTermometro" class="form-label small text-secondary mb-2">Interesse em ofertas por categoria</label>
+          <select id="categoriaTermometro" class="form-select form-select-sm bg-dark text-white border-secondary">
+            <option value="" {% if not categoria_termometro %}selected{% endif %}>Visão geral — todas as categorias</option>
+            {% for categoria in categorias_nativas %}
+              <option value="{{ categoria }}" {% if categoria_termometro == categoria %}selected{% endif %}>{{ categoria|title }}</option>
+            {% endfor %}
+          </select>
+          {% if categoria_termometro %}
+            <div class="small text-success mt-2"><i class="bi bi-clock me-1"></i>Melhores horários: {{ oportunidade.melhor_horario }}</div>
+          {% else %}
+            <div class="small text-secondary mt-2">Escolha uma categoria para personalizar o termômetro.</div>
+          {% endif %}
+        </div>
+
+        <hr class="border-secondary my-4">
+        <a href="{% url 'coleta_geral' %}" class="btn btn-outline-light w-100 mb-2"><i class="bi bi-sliders me-2"></i>Ir para coleta</a>
+        <button id="dashboardCollectBtn" class="btn btn-success w-100" type="button" {% if not coleta_configurada %}data-needs-config="1"{% endif %}>
+          <i class="bi bi-play-fill me-2"></i><span>Iniciar coleta</span>
+        </button>
+        <div id="dashboardExecutionState" class="execution-state text-secondary mt-3">Verificando estado...</div>
+        <div id="dashboardMessage" class="dashboard-message small mt-2"></div>
+      </section>
+    </div>
+    <div class="col-xl-9">
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3"><div class="metric"><span class="metric-icon"><i class="bi bi-boxes"></i></span><div class="metric-label">Produtos coletados</div><div class="metric-value">{{ produtos }}</div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="metric"><span class="metric-icon"><i class="bi bi-link-45deg"></i></span><div class="metric-label">Links afiliados</div><div class="metric-value text-success">{{ links }}</div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="metric"><span class="metric-icon"><i class="bi bi-tags"></i></span><div class="metric-label">Ofertas</div><div class="metric-value">{{ ofertas }}</div></div></div>
+        <div class="col-sm-6 col-xl-3"><div class="metric"><span class="metric-icon"><i class="bi bi-send-check"></i></span><div class="metric-label">Ofertas enviadas</div><div class="metric-value">{{ enviadas }}</div></div></div>
+      </div>
+      <div class="row g-3 mb-4" id="panoramaMetrics">
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Faturamento bruto informado{% include "core/_metric_help.html" with help_title="Faturamento bruto informado" help_text="Soma apenas valores de venda em comissões aprovadas com pedido ou transação identificável." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.gross_revenue.status == "available" %}R$ {{ metrics_snapshot.metrics.gross_revenue.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="overview-note">{% if metrics_snapshot.metrics.gross_revenue.status == "no_data" %}Sem vendas identificadas no escopo{% elif metrics_snapshot.metrics.gross_revenue.status == "insufficient_data" %}Cobertura incompleta, IDs ou atribuição insuficientes{% else %}Base: venda identificada e valor bruto importado{% endif %}</div></div></div>
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Vendas identificadas{% include "core/_metric_help.html" with help_title="Vendas identificadas" help_text="Contagem de registros com pedido ou transação identificável; não representa quantidade de unidades vendidas." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.sales_count.status == "available" %}{{ metrics_snapshot.metrics.sales_count.value }}{% else %}—{% endif %}</div><div class="overview-note">Registros por pedido/transação; não é quantidade de unidades vendidas.</div></div></div>
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Lucro líquido consolidado{% include "core/_metric_help.html" with help_title="Lucro líquido consolidado" help_text="Indisponível até que a composição global de receita, despesas, comissões, reembolsos e atribuição seja aprovada em DEC-02." %}</div><div class="metric-value">—</div><div class="overview-note">Fórmula global pendente de aprovação (DEC-02). Resultado do ROI Manager permanece separado.</div></div></div>
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Links afiliados ativos{% include "core/_metric_help.html" with help_title="Links afiliados ativos" help_text="Contagem de links cadastrados com status OK e URL preenchida; isso não comprova cliques ou vendas." %}</div><div class="metric-value text-success">{{ links }}</div><div class="overview-note">Links criados no período com status atual OK; plataforma e nicho vêm do produto vinculado.</div></div></div>
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Taxa de conversão por visitante{% include "core/_metric_help.html" with help_title="Taxa de conversão por visitante" help_text="Conversões divididas por visitantes individuais. A base atual não tem denominador de visitantes." help_formula="Conversões ÷ visitantes × 100." %}</div><div class="metric-value">—</div><div class="overview-note">Indisponível: não há denominador de visitantes individuais.</div></div></div>
+        <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Resultado operacional (ROI){% include "core/_metric_help.html" with help_title="ROI Manager — resultado operacional" help_text="Comissões aprovadas menos despesas registradas no ROI Manager. Não é lucro líquido global." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.net_profit_roi.status == "available" %}R$ {{ metrics_snapshot.metrics.net_profit_roi.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="overview-note">Comissões aprovadas menos despesas no ROI Manager; não é lucro líquido global.</div></div></div>
+      </div>
+
+      <section class="last-card p-4 mb-4" id="paidTrafficSummary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <div class="page-eyebrow mb-1">AVANÇADO · META ADS</div>
+            <h2 class="h5 mb-1">Tráfego pago</h2>
+            <p class="text-secondary small mb-0">Snapshot operacional Meta Ads; não é atribuído às comissões ROI nem aos filtros de nicho da visão financeira.</p>
+          </div>
+          <a href="{% url 'ads_manager:dashboard' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-up-right-square me-1"></i>Abrir tráfego pago</a>
+        </div>
+        {% if ads_connection %}
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="badge rounded-pill text-bg-success"><i class="bi bi-check-circle me-1"></i>Meta conectada</span>
+            <span class="small text-secondary">{{ ads_connection.display_name|default:'Conta Meta' }}</span>
+            {% if ads_selected_account %}<span class="small text-secondary">· {{ ads_selected_account.name|default:ads_selected_account.external_id }}</span>{% endif %}
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-lg-4"><div class="metric h-100"><div class="metric-label">Contas de anúncios</div><div class="metric-value">{{ ads_accounts_count }}</div></div></div>
+            <div class="col-6 col-lg-4"><div class="metric h-100"><div class="metric-label">Campanhas na conta selecionada</div><div class="metric-value">{{ ads_campaign_count }}</div></div></div>
+            <div class="col-6 col-lg-4"><div class="metric h-100"><div class="metric-label">Campanhas ativas</div><div class="metric-value text-success">{{ ads_active_campaign_count }}</div></div></div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small">Campanhas ativas</strong>
+            <a class="small link-light" href="{% url 'ads_manager:campaigns' %}">Ver todas</a>
+          </div>
+          {% if ads_active_campaigns %}
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Campanha</th><th>Objetivo</th><th>Status efetivo</th></tr></thead><tbody>
+              {% for campaign in ads_active_campaigns %}<tr><td class="fw-semibold">{{ campaign.name }}</td><td>{{ campaign.objective|default:'—' }}</td><td><span class="badge text-bg-success">{{ campaign.effective_status|default:campaign.status }}</span></td></tr>{% endfor %}
+            </tbody></table></div>
+          {% else %}<p class="text-secondary small mb-0">Nenhuma campanha ativa foi encontrada na conta selecionada.</p>{% endif %}
+          {% if ads_campaign_sync_error %}<p class="text-warning small mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Não foi possível atualizar os dados na Meta agora. Exibindo o último sincronismo salvo.</p>{% endif %}
+        {% else %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <p class="text-secondary mb-0">Conecte uma conta Meta para acompanhar contas de anúncios, campanhas ativas e métricas aqui e na área avançada.</p>
+            <a href="{% url 'ads_manager:dashboard' %}" class="btn btn-success btn-sm">Configurar Meta Ads</a>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="last-card p-4 mb-4" id="ltvManagerSummary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <div class="page-eyebrow mb-1">AVANÇADO · LTV MANAGER</div>
+            <h2 class="h5 mb-1">Valor do cliente ao longo do tempo</h2>
+            <p class="text-secondary small mb-0">Indicadores compartilhados com o dashboard completo do LTV Manager.</p>
+          </div>
+          <a href="{% url 'ltv:dashboard' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-up-right-square me-1"></i>Abrir LTV Manager</a>
+        </div>
+        <div class="row g-3">
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">LTV médio{% include "core/_metric_help.html" with help_title="LTV — Valor do cliente ao longo do tempo" help_text="Média de comissões aprovadas atribuídas por aquisição; aquisições sem comissão atribuída não viram valor zero." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.ltv.status == "available" %}R$ {{ metrics_snapshot.metrics.ltv.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if metrics_snapshot.metrics.ltv.status == "available" %}Comissão aprovada atribuída por aquisição{% elif metrics_snapshot.metrics.ltv.status == "no_data" %}Sem aquisições no histórico{% elif ltv_metrics.niche_scope_incomplete %}Cobertura do nicho incompleta: registros sem produto{% else %}Sem comissão aprovada atribuída suficiente{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Comissões aprovadas{% include "core/_metric_help.html" with help_title="Comissões aprovadas" help_text="Valores de comissão cujo status de origem está aprovado. Não devem ser confundidos com faturamento bruto ou pedidos seller." %}</div><div class="metric-value text-success">{% if ltv_metrics.niche_scope_incomplete %}—{% elif ltv_metrics.approved_count %}R$ {{ ltv_metrics.approved_total|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if ltv_metrics.niche_scope_incomplete %}Cobertura do nicho incompleta{% else %}{{ ltv_metrics.approved_count }} registro(s){% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Aquisições</div><div class="metric-value">{% if ltv_metrics.niche_scope_incomplete %}—{% else %}{{ ltv_metrics.acquisition_count }}{% endif %}</div><div class="small text-secondary">{% if ltv_metrics.niche_scope_incomplete %}Cobertura do nicho incompleta{% else %}Base de atribuição{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Comissões pendentes</div><div class="metric-value">{% if ltv_metrics.niche_scope_incomplete %}—{% elif ltv_metrics.pending_count %}R$ {{ ltv_metrics.pending_total|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if ltv_metrics.niche_scope_incomplete %}Cobertura do nicho incompleta{% else %}{{ ltv_metrics.pending_count }} aguardando aprovação{% endif %}</div></div></div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <span class="small text-secondary">Os valores usam a mesma fonte de dados da área LTV; nenhuma métrica é copiada ou recalculada em separado.</span>
+          <a class="small link-light" href="{% url 'ltv:commission_list' %}">Consultar comissões</a>
+        </div>
+      </section>
+
+      <section class="last-card p-4 mb-4" id="cpaManagerSummary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <div class="page-eyebrow mb-1">AVANÇADO · CPA MANAGER</div>
+            <h2 class="h5 mb-1">Custo de aquisição e desempenho de campanhas</h2>
+            <p class="text-secondary small mb-0">Resumo dos registros manuais/importados no recorte {{ dashboard_period_label }}, compartilhado com o CPA Manager.</p>
+          </div>
+          <a href="{% url 'cpa:dashboard' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-up-right-square me-1"></i>Abrir CPA Manager</a>
+        </div>
+        <div class="row g-3">
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Gasto de anúncios{% include "core/_metric_help.html" with help_title="Gasto de anúncios" help_text="Valor informado no módulo CPA ou pela conta de anúncios. É mantido separado das despesas registradas no ROI Manager." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.ad_spend.status == "available" %}R$ {{ metrics_snapshot.metrics.ad_spend.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">CPA · {{ dashboard_period_label }}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">CPA consolidado{% include "core/_metric_help.html" with help_title="CPA — Custo por aquisição" help_text="Gasto de anúncios dividido pelas conversões reportadas; depende do objetivo de cada campanha." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.cpa.status == "available" %}R$ {{ metrics_snapshot.metrics.cpa.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if metrics_snapshot.metrics.cpa.status == "undefined" %}Sem conversões para dividir o gasto{% elif metrics_snapshot.metrics.cpa.status == "no_data" %}Sem registros CPA no período{% else %}Gasto ÷ conversões registradas{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Conversões{% include "core/_metric_help.html" with help_title="Conversões registradas" help_text="Eventos agregados informados por campanha. O evento depende do objetivo e não é automaticamente uma venda aprovada." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.total_conversions.status == "available" %}{{ metrics_snapshot.metrics.total_conversions.value }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if metrics_snapshot.metrics.total_clicks.status == "available" %}{{ metrics_snapshot.metrics.total_clicks.value }} cliques{% elif metrics_snapshot.metrics.total_clicks.status == "insufficient_data" %}Cliques sem dimensão de nicho no CPA{% else %}Sem registros de cliques{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Campanhas ativas</div><div class="metric-value text-success">{% if cpa_campaigns_applicable %}{{ cpa_active_campaigns_count }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if cpa_campaigns_applicable %}Ativas no cadastro, plataforma aplicada{% else %}Nicho não existe na dimensão de campanha CPA{% endif %}</div></div></div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <span class="small text-secondary">CPA mede gasto de mídia e conversões informadas; não representa automaticamente comissões aprovadas.</span>
+          <a class="small link-light" href="{% url 'cpa:campaign_list' %}">Consultar campanhas</a>
+        </div>
+      </section>
+
+      <section class="last-card p-4 mb-4" id="roiManagerSummary">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <div class="page-eyebrow mb-1">AVANÇADO · ROI MANAGER</div>
+            <h2 class="h5 mb-1">Resultado financeiro da operação</h2>
+            <p class="text-secondary small mb-0">Indicadores do histórico de investimentos e comissões registrados no ROI Manager.</p>
+          </div>
+          <a href="{% url 'roi:dashboard' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-arrow-up-right-square me-1"></i>Abrir ROI Manager</a>
+        </div>
+        <div class="row g-3">
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Comissões aprovadas</div><div class="metric-value text-success">{% if roi_metrics.niche_scope_incomplete %}—{% elif roi_metrics.approved_count %}R$ {{ roi_metrics.approved|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if roi_metrics.niche_scope_incomplete %}Cobertura do nicho incompleta: há registros sem produto{% else %}Receita de comissão aprovada no ROI Manager{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Investimentos{% include "core/_metric_help.html" with help_title="Investimentos registrados" help_text="Soma de despesas lançadas no ROI Manager no escopo atual; não soma automaticamente gasto de anúncios do CPA." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.investment.status == "available" %}R$ {{ metrics_snapshot.metrics.investment.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">Despesas registradas no ROI Manager</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">Resultado operacional</div><div class="metric-value {% if metrics_snapshot.metrics.net_profit_roi.status == "available" and metrics_snapshot.metrics.net_profit_roi.value < 0 %}text-danger{% else %}text-success{% endif %}">{% if metrics_snapshot.metrics.net_profit_roi.status == "available" %}R$ {{ metrics_snapshot.metrics.net_profit_roi.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="small text-secondary">{% if metrics_snapshot.metrics.net_profit_roi.status == "no_data" %}Sem lançamentos no escopo{% else %}Exige comissão aprovada e despesa registrada{% endif %}</div></div></div>
+          <div class="col-6 col-xl-3"><div class="metric h-100"><div class="metric-label">ROI</div><div class="metric-value">{% if metrics_snapshot.metrics.roi.status == "available" %}{{ metrics_snapshot.metrics.roi.value|floatformat:2 }}%{% else %}—{% endif %}</div><div class="small text-secondary">{% if metrics_snapshot.metrics.roi.status == "undefined" %}Investimento zero: razão indefinida{% elif metrics_snapshot.metrics.roi.status == "no_data" %}Sem lançamentos no escopo{% else %}Dados financeiros insuficientes ou DEC-02 pendente{% endif %}</div></div></div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <span class="small text-secondary">Este resumo usa a fachada central e os registros do ROI Manager; os dados não são sincronizados automaticamente com CPA ou LTV.</span>
+          <a class="small link-light" href="{% url 'roi:expenses' %}">Consultar investimentos</a>
+        </div>
+      </section>
+
+      <section class="chart-card p-4 mb-4" id="salesClicksComparison">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div><div class="page-eyebrow mb-1">COMPARATIVO · {{ dashboard_period_label }}</div><h2 class="h5 mb-1">Vendas identificadas e cliques registrados</h2><p class="text-secondary small mb-0">As séries vêm de módulos e fontes diferentes; não existe atribuição automática entre clique CPA e comissão ROI.</p></div>
+          <i class="bi bi-bar-chart-line text-success fs-3"></i>
+        </div>
+        <div class="row g-2 small mb-2">
+          <div class="col-lg-6"><span class="fw-semibold">Vendas (ROI):</span> {{ sales_clicks.sales_reason }}</div>
+          <div class="col-lg-6"><span class="fw-semibold">Cliques (CPA):</span> {{ sales_clicks.clicks_reason }}</div>
+        </div>
+        <div id="salesClicksChart" class="chart" aria-label="Gráfico comparativo de vendas identificadas e cliques registrados"></div>
+      </section>
+
+      <div class="row g-4 mb-4">
+        <div class="col-xl-6">
+          <section class="financial-card" id="bestProfitableProduct">
+            <div class="page-eyebrow mb-1">ROI MANAGER · PRODUTO</div><h2 class="h5 mb-2">Produto com maior resultado operacional registrado</h2>
+            {% if best_profitable_product.status == "available" %}
+              <div class="d-flex gap-3 align-items-start mt-3">
+                {% if best_profitable_product.product.image_url %}<img class="financial-product-image" src="{{ best_profitable_product.product.image_url }}" alt="{{ best_profitable_product.product.name }}">{% else %}<div class="financial-product-placeholder"><i class="bi bi-image"></i></div>{% endif %}
+                <div class="min-w-0">
+                  <div class="fw-bold">{{ best_profitable_product.product.name }}</div>
+                  <div class="small text-secondary">{{ best_profitable_product.product.marketplace|default:"Marketplace não informado" }}</div>
+                  <div class="small text-secondary">{% if best_profitable_product.product.current_price != None %}Preço atual no catálogo: R$ {{ best_profitable_product.product.current_price|floatformat:2 }}{% else %}Preço atual não disponível por correspondência exata de URL{% endif %}</div>
+                  <div class="fs-4 fw-bold {% if best_profitable_product.product.profit < 0 %}text-danger{% else %}text-success{% endif %} mt-2">R$ {{ best_profitable_product.product.profit|floatformat:2 }}</div>
+                  <div class="small text-secondary">Comissões aprovadas − despesas vinculadas</div>
+                  <div class="small text-secondary mt-1">Conversão por visitante: — (eventos de visitante não disponíveis)</div>
+                </div>
+              </div>
+              <p class="financial-status mt-3 mb-0">{{ best_profitable_product.reason }}</p>
+            {% else %}
+              <div class="text-secondary mt-3"><i class="bi bi-info-circle me-1"></i>{{ best_profitable_product.reason }}</div>
+            {% endif %}
+          </section>
+        </div>
+        <div class="col-xl-6">
+          <section class="financial-card" id="financialThermometer">
+            <div class="page-eyebrow mb-1">TERMÔMETRO FINANCEIRO · ROI MANAGER</div><h2 class="h5 mb-2">Custo, retorno e meta mensal</h2>
+            {% if financial_thermometer.status == "available" %}
+              <span class="badge {% if financial_thermometer.tone == 'red' %}text-bg-danger{% elif financial_thermometer.tone == 'green' %}text-bg-success{% else %}text-bg-warning text-dark{% endif %}">{{ financial_thermometer.label }}</span>
+              <div class="financial-meter mt-5" data-tone="{{ financial_thermometer.tone }}" style="--meter-value:{{ financial_thermometer.value_percent }}%">
+                <div class="financial-meter-fill"></div>
+                <span class="financial-meter-marker" style="left:{{ financial_thermometer.cost_percent }}%">Custo<br>R$ {{ financial_thermometer.cost|floatformat:2 }}</span>
+                {% if financial_thermometer.goal_configured %}<span class="financial-meter-marker" style="left:{{ financial_thermometer.goal_percent }}%">Meta<br>R$ {{ financial_thermometer.goal|floatformat:2 }}</span>{% endif %}
+              </div>
+              <div class="row g-2 mt-2">
+                <div class="col-4"><div class="metric p-3"><div class="metric-label">Retorno</div><div class="fw-bold">R$ {{ financial_thermometer.returned|floatformat:2 }}</div></div></div>
+                <div class="col-4"><div class="metric p-3"><div class="metric-label">Custo</div><div class="fw-bold">R$ {{ financial_thermometer.cost|floatformat:2 }}</div></div></div>
+                <div class="col-4"><div class="metric p-3"><div class="metric-label">Resultado</div><div class="fw-bold {% if financial_thermometer.profit < 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ financial_thermometer.profit|floatformat:2 }}</div></div></div>
+              </div>
+              {% if not financial_thermometer.goal_configured %}<div class="small text-warning mt-2">Meta mensal de retorno não configurada no perfil.</div>{% endif %}
+              <p class="financial-status mt-3 mb-0">{{ financial_thermometer.reason }}</p>
+            {% else %}
+              <div class="text-secondary mt-3"><i class="bi bi-info-circle me-1"></i>{{ financial_thermometer.reason }}</div>
+            {% endif %}
+          </section>
+        </div>
+      </div>
+
+      {% if produto_chefe %}
+      <section class="chief-product-card p-3 mb-4">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          {% if produto_chefe.imagem_url %}
+            <img src="{{ produto_chefe.imagem_url }}" alt="{{ produto_chefe.nome }}" class="chief-product-image">
+          {% else %}
+            <div class="chief-product-placeholder"><i class="bi bi-image"></i></div>
+          {% endif %}
+          <div class="flex-grow-1 min-w-0">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <span class="badge rounded-pill text-bg-warning text-dark"><i class="bi bi-award me-1"></i>Produto Chefe de hoje</span>
+              <span class="badge text-bg-success">{{ produto_chefe.comissao_porcentagem|floatformat:2 }}% comissão</span>
+              {% if produto_chefe.calcular_desconto_porcentagem > 0 %}<span class="badge text-bg-danger">-{{ produto_chefe.calcular_desconto_porcentagem }}% OFF</span>{% endif %}
+            </div>
+            <div class="fw-bold text-truncate">{{ produto_chefe.nome|default:"Produto selecionado" }}</div>
+            <div class="small text-secondary">R$ {{ produto_chefe.preco_atual|floatformat:2|default:"0,00" }}{% if produto_chefe.preco_anterior %} · <span class="text-decoration-line-through">R$ {{ produto_chefe.preco_anterior|floatformat:2 }}</span>{% endif %} · {{ motivo_produto_chefe }}</div>
+          </div>
+          <div class="d-flex gap-2 ms-auto">
+            {% if produto_chefe.afiliado.link_afiliado %}<a href="{{ produto_chefe.afiliado.link_afiliado }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>Afiliado</a>{% endif %}
+            <a href="{% url 'templates_oferta' %}" class="btn btn-outline-light btn-sm"><i class="bi bi-chat-square-text me-1"></i>Templates</a>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      <div class="row g-4">
+    <div class="col-xl-6">
+      <div class="chart-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center"><div><h2 class="h5 mb-1">Links por categoria</h2><p class="text-secondary small mb-0">Categorias predefinidas + palavras-chave em Outros.</p></div><i class="bi bi-pie-chart text-success fs-4"></i></div>
+        <div id="categoryChart" class="chart mt-3"></div>
+      </div>
+    </div>
+    <div class="col-xl-6">
+      <div class="chart-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center"><div><h2 class="h5 mb-1">Links por marketplace</h2><p class="text-secondary small mb-0">Estrutura pronta para novos bots.</p></div><i class="bi bi-bar-chart text-success fs-4"></i></div>
+        <div id="marketplaceChart" class="chart mt-3"></div>
+      </div>
+    </div>
+      </div>
+      <div class="last-card p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Última execução</h2><a href="{% url 'magalu_bot' %}" class="btn btn-sm btn-outline-light">Ver coletor</a></div>
+    {% if ultima_execucao %}
+      <div class="row g-3"><div class="col-md-3"><span class="text-secondary small d-block">Execução</span><strong>#{{ ultima_execucao.id }}</strong></div><div class="col-md-3"><span class="text-secondary small d-block">Estado</span><strong>{{ ultima_execucao.estado }}</strong></div><div class="col-md-3"><span class="text-secondary small d-block">Produtos</span><strong>{{ ultima_execucao.produtos_processados }}</strong></div><div class="col-md-3"><span class="text-secondary small d-block">Links</span><strong>{{ ultima_execucao.links_obtidos }}</strong></div></div>
+    {% else %}<span class="text-secondary">Nenhuma execução registrada ainda.</span>{% endif %}
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const categoryData = {{ categorias_chart|safe }};
+  const marketplaceData = {{ marketplaces_chart|safe }};
+  const salesClicksData = {{ sales_clicks_chart|safe }};
+
+  google.charts.load('current', { packages: ['corechart'] });
+  let categoryChart, marketplaceChart, salesClicksChart;
+  function drawDashboardCharts() {
+    const styles = getComputedStyle(document.documentElement);
+    const textColor = styles.getPropertyValue('--ui-muted').trim() || '#657087';
+    const surface = styles.getPropertyValue('--ui-surface').trim() || '#ffffff';
+    const common = {
+      backgroundColor: 'transparent',
+      legend: { textStyle: { color: textColor } },
+      chartArea: { left: 20, top: 20, width: '90%', height: '80%' },
+      pieSliceTextStyle: { color: '#ffffff' },
+      titleTextStyle: { color: textColor },
+      tooltip: { textStyle: { color: '#172033' }, showColorCode: true }
+    };
+    if (!categoryChart) categoryChart = new google.visualization.PieChart(document.getElementById('categoryChart'));
+    categoryChart.draw(google.visualization.arrayToDataTable(categoryData), common);
+    const barOptions = {
+      ...common,
+      legend: { position: 'none' },
+      hAxis: { textStyle: { color: textColor }, minValue: 0, gridlines: { color: surface } },
+      vAxis: { textStyle: { color: textColor }, gridlines: { color: surface } },
+      colors: ['#2563eb']
+    };
+    if (!marketplaceChart) marketplaceChart = new google.visualization.ColumnChart(document.getElementById('marketplaceChart'));
+    marketplaceChart.draw(google.visualization.arrayToDataTable(marketplaceData), barOptions);
+    if (!salesClicksChart) salesClicksChart = new google.visualization.ColumnChart(document.getElementById('salesClicksChart'));
+    const comparisonOptions = {
+      ...common,
+      legend: { position: 'bottom', textStyle: { color: textColor } },
+      hAxis: { textStyle: { color: textColor }, minValue: 0, gridlines: { color: surface } },
+      vAxis: { textStyle: { color: textColor }, minValue: 0, gridlines: { color: surface } },
+      colors: ['#16a36a', '#2563eb'],
+      isStacked: false,
+      interpolateNulls: false
+    };
+    salesClicksChart.draw(google.visualization.arrayToDataTable(salesClicksData), comparisonOptions);
+  }
+  google.charts.setOnLoadCallback(drawDashboardCharts);
+  window.addEventListener('resize', drawDashboardCharts);
+  window.addEventListener('scallora:themechange', drawDashboardCharts);
+</script>
+<script>
+(() => {
+  const select = document.getElementById('categoriaTermometro');
+  if (!select) return;
+  select.addEventListener('change', () => {
+    const url = new URL(window.location.href);
+    if (select.value) url.searchParams.set('categoria_termometro', select.value);
+    else url.searchParams.delete('categoria_termometro');
+    window.location.href = url.toString();
+  });
+})();
+</script>
+<script>
+(() => {
+  const btn = document.getElementById('dashboardCollectBtn');
+  const stateEl = document.getElementById('dashboardExecutionState');
+  const msgEl = document.getElementById('dashboardMessage');
+  if (!btn) return;
+  const statusUrl = "{% url 'status_bot' %}";
+  const controlUrl = "{% url 'controlar_coleta_dashboard' %}";
+  const configUrl = "{% url 'coleta_geral' %}";
+  const csrf = () => document.cookie.split('; ').find(x => x.startsWith('csrftoken='))?.split('=')[1] || '';
+  const activeStates = new Set(['iniciando','verificando_login','aguardando_login','logado','executando','pausando','pausado','parando']);
+
+  function showRuntimeWarnings(avisos) {
+    const box = document.getElementById('runtimeWarnings');
+    if (!box || !Array.isArray(avisos) || !avisos.length) return;
+    box.innerHTML = avisos.map(a => `<div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert"><div class="fw-bold"><i class="bi bi-megaphone me-1"></i>${a.titulo || 'Aviso de divulgação'}</div><div>${a.mensagem || ''}</div><div class="small mt-1 opacity-75">A coleta continua normalmente.</div><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button></div>`).join('');
+  }
+
+  function paint(status) {
+    const value = String(status || 'parado').toLowerCase();
+    const active = activeStates.has(value);
+    stateEl.textContent = value.replaceAll('_', ' ');
+    btn.classList.toggle('btn-danger', active);
+    btn.classList.toggle('btn-success', !active);
+    btn.querySelector('span').textContent = active ? (value === 'parando' ? 'Parando...' : 'Parar coleta') : 'Iniciar coleta';
+    btn.querySelector('i').className = active ? 'bi bi-stop-fill me-2' : 'bi bi-play-fill me-2';
+    btn.disabled = value === 'parando' || value === 'ocupado';
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch(statusUrl, {headers:{'X-Requested-With':'XMLHttpRequest'}});
+      const data = await response.json();
+      paint(data.status || data.estado);
+    } catch (_) { stateEl.textContent = 'estado indisponível'; }
+  }
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; msgEl.textContent = '';
+    try {
+      const response = await fetch(controlUrl, {method:'POST', headers:{'X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'}});
+      const data = await response.json();
+      paint(data.status);
+      showRuntimeWarnings(data.avisos);
+      msgEl.textContent = data.mensagem || data.erro || '';
+      msgEl.className = 'dashboard-message small mt-2 ' + (data.sucesso ? 'text-success' : 'text-warning');
+      if (data.status === 'sem_configuracao') {
+        msgEl.innerHTML = 'Configure a coleta antes de iniciar. <a class="link-light" href="' + (data.configurar_url || configUrl) + '">Abrir Coleta Geral</a>';
+      }
+    } catch (_) { msgEl.textContent = 'Não foi possível controlar a coleta.'; msgEl.className='dashboard-message small mt-2 text-danger'; }
+    finally { setTimeout(refresh, 500); }
+  });
+  refresh();
+  setInterval(refresh, 2500);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.querySelectorAll('.js-auto-dismiss-success').forEach((el) => {
+  window.setTimeout(() => {
+    if (!document.body.contains(el)) return;
+    bootstrap.Alert.getOrCreateInstance(el).close();
+  }, 4200);
+});
+</script>
+<script src="{% static 'core/metrics-live.js' %}"></script>
+<script src="{% static 'core/ui-loader.js' %}"></script>
+</body>
+</html>

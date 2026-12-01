@@ -1,0 +1,13 @@
+.integrations-main { padding-bottom: 4rem; }
+.integration-card { border: 1px solid var(--ui-border, rgba(0,0,0,.12)); background: var(--ui-card, rgba(255,255,255,.82)); border-radius: 18px; padding: 1.25rem; box-shadow: 0 12px 30px rgba(12,32,20,.05); }
+.integration-kicker { text-transform: uppercase; letter-spacing: .08em; color: var(--ui-muted, #65756a); font-size: .68rem; font-weight: 700; margin-bottom: .35rem; }
+.integration-capabilities { display: flex; flex-wrap: wrap; gap: .85rem; }
+.integration-form label { display:block; font-size:.78rem; font-weight:600; margin-bottom:.25rem; }
+.integration-form input, .integration-form select { width:100%; border:1px solid var(--ui-border, #d9e3dc); border-radius:9px; padding:.55rem .65rem; background:transparent; color:inherit; }
+.integration-card .table { margin-bottom:0; }
+.integration-card code { word-break: break-word; }
+
+.integration-tutorial{border:1px solid var(--ui-border,#dee2e6);border-radius:.65rem;padding:.7rem .85rem;background:rgba(127,127,127,.035)}
+.integration-tutorial summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.integration-tutorial ol{padding-left:1.25rem}
+.integration-tutorial a{overflow-wrap:anywhere}

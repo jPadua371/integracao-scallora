@@ -1,0 +1,16 @@
+# Scallora repository root
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local secrets and generated data
+aflmain/.env
+aflmain/logs/
+aflmain/media/
+aflmain/staticfiles/
+aflmain/private_reports/
