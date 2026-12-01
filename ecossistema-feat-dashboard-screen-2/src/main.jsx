@@ -73,7 +73,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <DarkModeProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<MarketingPage />} />
+          <Route path="/" element={<SignUp />} />
           <Route path="/login" element={<SignInSide />} />
           <Route path="/sign-up" element={<SignUp />} />
           <Route element={<DashboardLayout />}>
