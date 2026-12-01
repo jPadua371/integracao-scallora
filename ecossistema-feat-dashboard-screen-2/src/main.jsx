@@ -1,7 +1,6 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
-import MarketingPage from "./marketing-page/MarketingPage.jsx";
 import SignInSide from "./pages/auth/sign-in-side/SignInSide.jsx";
 import SignUp from "./pages/auth/sign-up/SignUp.jsx";
 import { DashboardShell, ExampleContent, DarkModeProvider, useDarkMode } from "./components/layout/dashboard-with-collapsible-sidebar";
@@ -76,7 +75,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <Routes>
           <Route path="/" element={<MarketingPage />} />
           <Route path="/login" element={<SignInSide />} />
-          <Route path="/cadastro" element={<SignUp />} />
+          <Route path="/sign-up" element={<SignUp />} />
           <Route element={<DashboardLayout />}>
             <Route path="/dashboardv2" element={<DashboardHome />} />
             <Route path="/metrics" element={<MetricsPageWrapper />} />

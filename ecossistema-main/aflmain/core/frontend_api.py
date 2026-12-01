@@ -7,7 +7,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.core.validators import URLValidator
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
@@ -20,7 +24,11 @@ from .desktop_api import (
 )
 from .forms import CadastroForm
 from .models import Afiliado, PerfilUsuario, Produto, ProdutoQuente, TemplateOferta
-from .recommendations import atualizar_produtos_quentes, estimate_commission_per_sale
+from .recommendations import (
+    atualizar_produtos_quentes,
+    effective_commission_rate,
+    estimate_commission_per_sale,
+)
 from .template_service import garantir_templates_nativos, normalizar_chave
 
 
@@ -82,6 +90,7 @@ def _hot_product_json(produto, ranking=None):
     except Afiliado.DoesNotExist:
         afiliado = None
     link = (afiliado.link_afiliado or "").strip() if afiliado else ""
+    taxa_comissao, _ = effective_commission_rate(produto)
     comissao_venda, _origem = estimate_commission_per_sale(produto)
     atual = _num(produto.preco_atual)
     anterior = _num(produto.preco_anterior)
@@ -97,7 +106,7 @@ def _hot_product_json(produto, ranking=None):
         "affiliateUrl": link or produto.url_produto,
         "hasAffiliateLink": bool(link),
         "updatedAt": produto.atualizado_em.isoformat() if produto.atualizado_em else None,
-        "commissionRate": float(produto.comissao_porcentagem or 0),
+        "commissionRate": float(taxa_comissao),
         "commissionPerSale": _num(comissao_venda),
         # vendas_count é o acumulado informado pela fonte (None = sem dado).
         "salesCount30d": produto.vendas_count,
@@ -171,11 +180,6 @@ def frontend_categories(request):
 
 # ------------------------------------------------------- catálogo de produtos
 
-from django.core.exceptions import ValidationError  # noqa: E402
-from django.core.paginator import Paginator  # noqa: E402
-from django.core.validators import URLValidator  # noqa: E402
-from django.db.models import Q  # noqa: E402
-
 PLATFORM_TO_MARKETPLACE = {
     "magalu": "MAGALU", "mercadolivre": "MERCADO_LIVRE", "amazon": "AMAZON",
     "shopee": "SHOPEE", "outros": "OUTROS",
@@ -199,6 +203,8 @@ def _catalog_json(produto):
         afiliado = None
     link = (afiliado.link_afiliado or "").strip() if afiliado else ""
     platform = MARKETPLACE_TO_PLATFORM.get(str(produto.marketplace).upper(), "outros")
+    taxa_comissao, _ = effective_commission_rate(produto)
+    comissao_venda, _ = estimate_commission_per_sale(produto)
     return {
         "id": str(produto.pk),
         "name": produto.nome,
@@ -206,8 +212,8 @@ def _catalog_json(produto):
         "platform_display_name": PLATFORM_LABELS[platform],
         "category": produto.categoria,
         "price": _num(produto.preco_atual),
-        "commission_percentage": float(produto.comissao_porcentagem or 0),
-        "commission_fixed_value": float(produto.comissao_valor or 0),
+        "commission_percentage": float(taxa_comissao),
+        "commission_fixed_value": float(comissao_venda or produto.comissao_valor or 0),
         "affiliate_link": link,
         "original_url": produto.url_produto,
         "image_url": produto.imagem_url or "",
@@ -275,7 +281,6 @@ def frontend_catalog(request):
         except ValueError as exc:
             return _error(str(exc))
         if not produto.url_produto:
-            # Sem URL original, o link de afiliado identifica o produto.
             if not link:
                 return _error("Informe a URL do produto ou o link de afiliado.")
             produto.url_produto = link
@@ -305,7 +310,7 @@ def frontend_catalog(request):
     elif status == "pending_link":
         qs = qs.exclude(has_link)
     elif status in ("inactive", "out_of_stock"):
-        qs = qs.none()  # estados ainda não modelados no backend
+        qs = qs.none()
     qs = qs.order_by(ORDERING.get(request.GET.get("ordering", ""), "-criado_em"), "pk")
     try:
         page_size = min(max(int(request.GET.get("page_size", 20)), 1), 100)

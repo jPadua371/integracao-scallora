@@ -36,7 +36,7 @@ cozinha,18,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-com
 cozinha,19,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-compacta-smart-multimoveis-mp2183/p/dac4chdd96/mo/moac/,https://magazineluiza.onelink.me/589508454/8nyp07m4,"R$ 1.079,99","R$ 599,99",OK,01/12/2026 09:41:39,Link obtido na tentativa 1.
 cozinha,20,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-compacta-itatiaia-florenca-aco-porta-de-vidro-6-portas-2-gavetas/p/241180700/mo/mcoz/,https://magazineluiza.onelink.me/589508454/yb56d8k5,,"R$ 799,81",OK,01/12/2026 09:42:00,Link obtido na tentativa 1.
 quarto,1,https://www.magazinevoce.com.br/magazinejpadua/comoda-para-quarto-1-portas-4-gavetas-perola-expresso-moveis-marrom-cinamomo-espresso-moveis/p/hbb6cg3khh/mo/como/,https://magazineluiza.onelink.me/589508454/346rlzno,"R$ 699,97","R$ 449,98",OK,01/12/2026 09:42:30,Link obtido na tentativa 1.
-quarto,2,https://www.magazinevoce.com.br/magazinejpadua/quarto-de-bebe-completo-com-berco-3-em-1-para-colchao-130x60cm-sol-multimoveis-mp4526/p/aebgk9cd33/mo/qtic/,,,,REVISAR,01/12/2026 09:43:56,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+quarto,2,https://www.magazinevoce.com.br/magazinejpadua/quarto-de-bebe-completo-com-berco-3-em-1-para-colchao-130x60cm-sol-multimoveis-mp4526/p/aebgk9cd33/mo/qtic/,,,,REVISAR,01/12/2026 14:57:30,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
@@ -86,131 +86,101 @@ quarto,15,https://www.magazinevoce.com.br/magazinejpadua/quarto-de-bebe-completo
  || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 "
-keyword:eletrodomesticos,1,https://www.magazinevoce.com.br/magazinejpadua/purificador-de-agua-consul-erva-doce-cpb33anvna-bivolt-filtragem-eficiente-e-design-moderno/p/gh72h66j90/ep/mgbb/,,,,REVISAR,01/12/2026 10:23:09,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+keyword:eletrodomesticos,1,https://www.magazinevoce.com.br/magazinejpadua/purificador-de-agua-consul-erva-doce-cpb33anvna-bivolt-filtragem-eficiente-e-design-moderno/p/gh72h66j90/ep/mgbb/,,,,REVISAR,01/12/2026 15:41:18,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 Stacktrace:
 Symbols not available. Dumping unresolved backtrace:
-	(No symbol) [0x7ff6f7440f05]
-	(No symbol) [0x7ff6f7341db0]
-	(No symbol) [0x7ff6f71c3433]
-	(No symbol) [0x7ff6f7a05ff1]
-	(No symbol) [0x7ff6f7a0624c]
-	(No symbol) [0x7ff6f7a34647]
-	(No symbol) [0x7ff6f71f5b01]
-	(No symbol) [0x7ff6f71dbea1]
-	(No symbol) [0x7ff6f71dd1d3]
-	(No symbol) [0x7ff6f78e0f4f]
-	(No symbol) [0x7ff6f7907678]
-	(No symbol) [0x7ff6f78faf68]
-	(No symbol) [0x7ff6f755e62e]
-	(No symbol) [0x7ff6f73516f3]
-	(No symbol) [0x7ff6f734c304]
-	(No symbol) [0x7ff6f734c494]
-	(No symbol) [0x7ff6f733509c]
-	(No symbol) [0x7ff8fa7cdda7]
-	(No symbol) [0x7ff8fb879c5c]
- || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: invalid session id; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#invalidsessionidexception
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 Stacktrace:
 Symbols not available. Dumping unresolved backtrace:
-	(No symbol) [0x7ff6f7440f05]
-	(No symbol) [0x7ff6f7341db0]
-	(No symbol) [0x7ff6f771a211]
-	(No symbol) [0x7ff6f71dbc93]
-	(No symbol) [0x7ff6f71ecda2]
-	(No symbol) [0x7ff6f771d7b3]
-	(No symbol) [0x7ff6f71eb8fc]
-	(No symbol) [0x7ff6f71add6b]
-	(No symbol) [0x7ff6f71adf42]
-	(No symbol) [0x7ff6f71ae165]
-	(No symbol) [0x7ff6f78e0f4f]
-	(No symbol) [0x7ff6f7907678]
-	(No symbol) [0x7ff6f78faf68]
-	(No symbol) [0x7ff6f755e62e]
-	(No symbol) [0x7ff6f73516f3]
-	(No symbol) [0x7ff6f79b5073]
-	(No symbol) [0x7ff6f71acdc4]
-	(No symbol) [0x7ff6f79616df]
-	(No symbol) [0x7ff8fa7cdda7]
-	(No symbol) [0x7ff8fb879c5c]
- || tentativa 3: InvalidSessionIdException: Message: invalid session id; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#invalidsessionidexception
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 Stacktrace:
 Symbols not available. Dumping unresolved backtrace:
-	(No symbol) [0x7ff6f7440f05]
-	(No symbol) [0x7ff6f7341db0]
-	(No symbol) [0x7ff6f771a211]
-	(No symbol) [0x7ff6f71dbc93]
-	(No symbol) [0x7ff6f71ecda2]
-	(No symbol) [0x7ff6f771d7b3]
-	(No symbol) [0x7ff6f71eb8fc]
-	(No symbol) [0x7ff6f71add6b]
-	(No symbol) [0x7ff6f71adf42]
-	(No symbol) [0x7ff6f71ae165]
-	(No symbol) [0x7ff6f78e0f4f]
-	(No symbol) [0x7ff6f7907678]
-	(No symbol) [0x7ff6f78faf68]
-	(No symbol) [0x7ff6f755e62e]
-	(No symbol) [0x7ff6f73516f3]
-	(No symbol) [0x7ff6f79b5073]
-	(No symbol) [0x7ff6f71acdc4]
-	(No symbol) [0x7ff6f79616df]
-	(No symbol) [0x7ff8fa7cdda7]
-	(No symbol) [0x7ff8fb879c5c]
- || tentativa 4: InvalidSessionIdException: Message: invalid session id; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#invalidsessionidexception
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 Stacktrace:
 Symbols not available. Dumping unresolved backtrace:
-	(No symbol) [0x7ff6f7440f05]
-	(No symbol) [0x7ff6f7341db0]
-	(No symbol) [0x7ff6f771a211]
-	(No symbol) [0x7ff6f71dbc93]
-	(No symbol) [0x7ff6f71ecda2]
-	(No symbol) [0x7ff6f771d7b3]
-	(No symbol) [0x7ff6f71eb8fc]
-	(No symbol) [0x7ff6f71add6b]
-	(No symbol) [0x7ff6f71adf42]
-	(No symbol) [0x7ff6f71ae165]
-	(No symbol) [0x7ff6f78e0f4f]
-	(No symbol) [0x7ff6f7907678]
-	(No symbol) [0x7ff6f78faf68]
-	(No symbol) [0x7ff6f755e62e]
-	(No symbol) [0x7ff6f73516f3]
-	(No symbol) [0x7ff6f79b5073]
-	(No symbol) [0x7ff6f71acdc4]
-	(No symbol) [0x7ff6f79616df]
-	(No symbol) [0x7ff8fa7cdda7]
-	(No symbol) [0x7ff8fb879c5c]
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
 "
 keyword:eletrodomesticos,1,https://www.magazinevoce.com.br/magazinejpadua/ar-condicionado-janela-eletronico-midea-c-controle-remoto-e-wi-fi-7500-btus-frio-127v-qcl078rb/p/fhhke992cd/ar/crac/,,,,REVISAR,01/12/2026 11:03:54,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 "
-keyword:eletrodomesticos,2,https://www.magazinevoce.com.br/magazinejpadua/tomada-inteligente-wifi-16a-medidor-consumo-tuya-pandaplus-alexa-comando-por-voz-e-app-bivolt-3680w-panda-plus/p/fk49a9h4fk/ci/tmdi/,,,,REVISAR,01/12/2026 11:05:14,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
- || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
- || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
- || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: invalid session id: session deleted as the browser has closed the connection
-from disconnected: not connected to DevTools
-  (Session info: chrome=158.0.8127.88); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#invalidsessionidexception
-Stacktrace:
-Symbols not available. Dumping unresolved backtrace:
-	(No symbol) [0x7ff71a430f05]
-	(No symbol) [0x7ff71a331db0]
-	(No symbol) [0x7ff71a1b3433]
-	(No symbol) [0x7ff71a1a7d7f]
-	(No symbol) [0x7ff71a1b9a4d]
-	(No symbol) [0x7ff71a1e1546]
-	(No symbol) [0x7ff71a1e583f]
-	(No symbol) [0x7ff71a1cbea1]
-	(No symbol) [0x7ff71a1cd1d3]
-	(No symbol) [0x7ff71a8d0f4f]
-	(No symbol) [0x7ff71a8f7678]
-	(No symbol) [0x7ff71a8eaf68]
-	(No symbol) [0x7ff71a54e62e]
-	(No symbol) [0x7ff71a3416f3]
-	(No symbol) [0x7ff71a33c304]
-	(No symbol) [0x7ff71a33c494]
-	(No symbol) [0x7ff71a32509c]
-	(No symbol) [0x7ff8fa7cdda7]
-	(No symbol) [0x7ff8fb879c5c]
-"
+keyword:eletrodomesticos,2,https://www.magazinevoce.com.br/magazinejpadua/tomada-inteligente-wifi-16a-medidor-consumo-tuya-pandaplus-alexa-comando-por-voz-e-app-bivolt-3680w-panda-plus/p/fk49a9h4fk/ci/tmdi/,https://magazineluiza.onelink.me/589508454/y44t1tip,"R$ 59,99","R$ 46,99",OK,01/12/2026 15:46:36,Link obtido na tentativa 1.
 banheiro,1,https://www.magazinevoce.com.br/magazinejpadua/banheira-com-trocador-burigotto-splash-granito-20kg-dobravel/p/cc8ehb0bgb/bb/bbas/,https://magazineluiza.onelink.me/589508454/e77u8wj6,"R$ 918,74","R$ 512,99",OK,01/12/2026 11:06:12,Link obtido na tentativa 1.
 banheiro,2,https://www.magazinevoce.com.br/magazinejpadua/banheira-de-bebe-burigotto-millenia-mon-amour-trocador-rosa/p/dcjc7c5212/bb/bbas/,,,,REVISAR,01/12/2026 11:06:29,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: NoSuchWindowException: Message: no such window: target window already closed
 from unknown error: web view not found
@@ -1983,8 +1953,246 @@ cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/armario-aereo-c-vidro-c
 cozinha,2,https://www.magazinevoce.com.br/magazinejpadua/armario-multiuso-grande-02-portas-100-mdf-moveis-rimo-branco/p/jegd8c9149/mo/momu/,https://magazineluiza.onelink.me/589508454/998uuyfo,,"R$ 584,91",OK,01/12/2026 11:11:12,Link obtido na tentativa 1.
 cozinha,3,https://www.magazinevoce.com.br/magazinejpadua/kit-cozinha-de-aco-compacta-6-portas-1-gaveta-armario-organizador-itatiaia-branco-click-magazine/p/agd6d19e11/mo/moac/,https://magazineluiza.onelink.me/589508454/2tkck00g,,"R$ 835,43",OK,01/12/2026 11:11:33,Link obtido na tentativa 1.
 cozinha,4,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-completa-100-mdf-300-cm-smart-madesa-04/p/gah338b594/mo/mcoz/,https://magazineluiza.onelink.me/589508454/kdozopg6,"R$ 2.299,99","R$ 1.719,99",OK,01/12/2026 11:11:48,Link obtido na tentativa 1.
-cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/balcao-organizador-armario-multiuso-viena-1-porta-multifuncional-branco-envia-somente-01-un-dullar-moveis/p/gk2068h1j9/mo/momu/,,,,REVISAR,01/12/2026 11:20:21,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/balcao-organizador-armario-multiuso-viena-1-porta-multifuncional-branco-envia-somente-01-un-dullar-moveis/p/gk2068h1j9/mo/momu/,,,,REVISAR,01/12/2026 15:25:39,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.37)
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67a8f0a72]
+	(No symbol) [0x7ff67a9314f6]
+	(No symbol) [0x7ff67a93583f]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+"
+cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-completa-com-armario-e-balcao-229cm-emilly-madesa/p/kb9j0e516c/mo/moac/,https://magazineluiza.onelink.me/589508454/twmqlj4b,"R$ 919,99","R$ 639,99",OK,01/12/2026 14:59:57,Link obtido na tentativa 1.
+cozinha,2,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-compacta-itatiaia-amanda-aco-com-balcao-10-portas-1-gaveta/p/237989600/mo/moac/,,,,REVISAR,01/12/2026 15:01:58,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
  || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
 "
+cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/armario-cozinha-7-portas-e-2-gavetas-juliete-nicioli/p/ak95kgfa19/mo/moac/,,,,REVISAR,01/12/2026 15:20:19,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: NoSuchWindowException: Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.37)
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67a8f0a72]
+	(No symbol) [0x7ff67a9314f6]
+	(No symbol) [0x7ff67a93583f]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 2: NoSuchWindowException: Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.37)
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67a8f0a72]
+	(No symbol) [0x7ff67a9314f6]
+	(No symbol) [0x7ff67a93583f]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 3: NoSuchWindowException: Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.37)
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67a8f0a72]
+	(No symbol) [0x7ff67a9314f6]
+	(No symbol) [0x7ff67a93583f]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 4: NoSuchWindowException: Message: no such window: target window already closed
+from unknown error: web view not found
+  (Session info: chrome=158.0.8127.37)
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67a8f0a72]
+	(No symbol) [0x7ff67a9314f6]
+	(No symbol) [0x7ff67a93583f]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+"
+cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/armario-aereo-de-cozinha-modular-2-portas-basculas-nesher-imperatriz-80cm-mdf/p/gadebac5f3/mo/otmo/,https://magazineluiza.onelink.me/589508454/p9ltjxdn,"R$ 505,00","R$ 338,75",OK,01/12/2026 15:22:58,Link obtido na tentativa 1.
+cozinha,1,https://www.magazinevoce.com.br/magazinejpadua/kit-61cm-armario-paneleiro-cozinha-compacta-com-gaveta-freijo-grafite-lezza/p/kjk37c3087/mo/moac/,https://magazineluiza.onelink.me/589508454/cp4u86rz,"R$ 450,00","R$ 352,47",OK,01/12/2026 15:30:45,Link obtido na tentativa 1.
+cozinha,2,https://www.magazinevoce.com.br/magazinejpadua/conjunto-2-armarios-de-cozinha-aereos-itatiaia-aco-3-portas-florenca-branco-neve/p/eh43dj4gdg/mo/mcoz/,https://magazineluiza.onelink.me/589508454/0acjhxrm,,"R$ 699,90",OK,01/12/2026 15:31:37,Link obtido na tentativa 1.
+cozinha,3,https://www.magazinevoce.com.br/magazinejpadua/armario-para-cozinha-kit-marcia-amendoa-branco-ajl-ajl-moveis/p/cg4fd4d212/mo/moac/,https://magazineluiza.onelink.me/589508454/oyhmmoni,,"R$ 430,44",OK,01/12/2026 15:32:52,Link obtido na tentativa 1.
+cozinha,4,https://www.magazinevoce.com.br/magazinejpadua/armario-aereo-cozinha-modulado-americana-c-3-portas-2-c-vidro-120cm-cinza-henn/p/hh53h55b7j/mo/moac/,https://magazineluiza.onelink.me/589508454/arfer6us,,"R$ 780,49",OK,01/12/2026 15:33:30,Link obtido na tentativa 1.
+cozinha,5,https://www.magazinevoce.com.br/magazinejpadua/cozinha-kit-cassia-8-portas-branco-preto-poquema-poquema-moveis/p/ec05f4hkhg/mo/moac/,https://magazineluiza.onelink.me/589508454/u8csybmm,"R$ 333,72","R$ 272,54",OK,01/12/2026 15:34:04,Link obtido na tentativa 1.
+cozinha,6,https://www.magazinevoce.com.br/magazinejpadua/armario-aereo-de-cozinha-g258007kprrf-80cm-2-portas-vidro-reflecta-bronze-rustic-preto-madesa/p/fej317bf4j/mo/moac/,https://magazineluiza.onelink.me/589508454/w4q1n2r2,,"R$ 739,99",OK,01/12/2026 15:34:42,Link obtido na tentativa 1.
+cozinha,7,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-completa-310cm-rustic-stella-madesa-02-rustic/p/had64c6f60/mo/mcoz/,https://magazineluiza.onelink.me/589508454/jiffj8dx,,"R$ 3.204,49",OK,01/12/2026 15:35:20,Link obtido na tentativa 1.
+cozinha,8,https://www.magazinevoce.com.br/magazinejpadua/armario-aereo-para-cozinha-andreia-3-portas-branco-brilho-ajl-ajl-moveis/p/hdhc3f366j/mo/moac/,https://magazineluiza.onelink.me/589508454/i33ra9lr,,"R$ 261,12",OK,01/12/2026 15:35:55,Link obtido na tentativa 1.
+cozinha,9,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-compacta-180cm-branco-rustic-glamy-madesa-06/p/kgde6fahd8/mo/moac/,https://magazineluiza.onelink.me/589508454/n5zte3i4,"R$ 2.459,99","R$ 1.925,99",OK,01/12/2026 15:36:32,Link obtido na tentativa 1.
+cozinha,10,https://www.magazinevoce.com.br/magazinejpadua/armario-de-cozinha-clara-11-portas-236-mt-amendoa-off-white-milani-movelaria/p/fa418b37ff/mo/moac/,https://magazineluiza.onelink.me/589508454/hmpx4a3q,,"R$ 1.699,00",OK,01/12/2026 15:37:16,Link obtido na tentativa 1.
+keyword:eletrodomesticos,2,https://www.magazinevoce.com.br/magazinejpadua/suporte-com-rodinhas-ajustavel-base-para-moveis-e-eletrodomesticos-maquina-de-lavar-geladeira-fogao-60-x-60-cm-red-place/p/fj0k6d1b83/ed/acrf/,,,,REVISAR,01/12/2026 15:43:44,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+"
+keyword:eletrodomesticos,2,https://www.magazinevoce.com.br/magazinejpadua/prateleira-micro-ondas-e-forno-suporte-suspenso-preto-moveis-albergoni/p/cf72ck8k94/ed/spmo/,,,,REVISAR,01/12/2026 15:48:45,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+"
+keyword:eletrodomesticos,3,https://www.magazinevoce.com.br/magazinejpadua/helice-ventilador-mondial-power-turbo-40cm-6-pas-cinza/p/gh0g89ee81/ar/hven/,https://magazineluiza.onelink.me/589508454/r1vnxtti,,"R$ 24,90",OK,01/12/2026 15:49:23,Link obtido na tentativa 1.
+keyword:eletrodomesticos,4,https://www.magazinevoce.com.br/magazinejpadua/capa-maquina-de-lavar-brastemp-consul-12-13-14-15-16-17-kg-neri-shop/p/cghe9b971g/ed/cpml/,,,,REVISAR,01/12/2026 15:51:17,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+"
+keyword:eletrodomesticos,5,https://www.magazinevoce.com.br/magazinejpadua/armario-paneleiro-para-cozinha-bertolini-evidence-em-aco-6-portas-com-vidro-cor-branco/p/fc271bd38f/mo/moac/,,,,REVISAR,01/12/2026 15:53:47,"Link não obtido após 4 tentativas. Produto marcado para revisão e o coletor seguirá para o próximo. tentativa 1: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 2: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 3: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+ || tentativa 4: RuntimeError: Botão 'Gerar link' não encontrado: Message: 
+Stacktrace:
+Symbols not available. Dumping unresolved backtrace:
+	(No symbol) [0x7ff67ab80f05]
+	(No symbol) [0x7ff67aa81db0]
+	(No symbol) [0x7ff67a903433]
+	(No symbol) [0x7ff67b145ff1]
+	(No symbol) [0x7ff67b14624c]
+	(No symbol) [0x7ff67b174647]
+	(No symbol) [0x7ff67a935b01]
+	(No symbol) [0x7ff67a91bea1]
+	(No symbol) [0x7ff67a91d1d3]
+	(No symbol) [0x7ff67b020f4f]
+	(No symbol) [0x7ff67b047678]
+	(No symbol) [0x7ff67b03af68]
+	(No symbol) [0x7ff67ac9e62e]
+	(No symbol) [0x7ff67aa916f3]
+	(No symbol) [0x7ff67aa8c304]
+	(No symbol) [0x7ff67aa8c494]
+	(No symbol) [0x7ff67aa7509c]
+	(No symbol) [0x7ffe5873dda7]
+	(No symbol) [0x7ffe5a159c5c]
+"
+keyword:eletrodomesticos,6,https://www.magazinevoce.com.br/magazinejpadua/tampa-gaveta-legumes-geladeira-electrolux-re31-rde33-re35-a99419301/p/jb204g07c0/ed/peed/,https://magazineluiza.onelink.me/589508454/qpe49d7m,,"R$ 62,91",OK,01/12/2026 15:54:13,Link obtido na tentativa 1.

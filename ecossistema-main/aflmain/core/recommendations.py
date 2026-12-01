@@ -19,9 +19,10 @@ from django.utils import timezone
 from .marketing import desconto
 from .models import Afiliado, HistoricoPreco, PerfilUsuario, Produto, ProdutoQuente
 
-ALGORITHM_VERSION = "issue11-v2"
+ALGORITHM_VERSION = "issue11-v4"
 CACHE_TTL = timedelta(hours=6)
 ZERO = Decimal("0.00")
+MAX_VALID_COMMISSION_RATE = Decimal("30.00")
 
 
 PLATFORM_ALIASES = {
@@ -30,6 +31,13 @@ PLATFORM_ALIASES = {
     "SHOPEE": {"shopee"},
     "AMAZON": {"amazon", "amazon brasil"},
     "OUTRA": {"outra", "outros"},
+}
+
+DEFAULT_MARKETPLACE_COMMISSION_RATES = {
+    "MAGALU": Decimal("6.00"),
+    "MERCADO_LIVRE": Decimal("8.00"),
+    "SHOPEE": Decimal("7.00"),
+    "AMAZON": Decimal("8.00"),
 }
 
 
@@ -47,22 +55,52 @@ def normalize_platform(value: object) -> str:
     return normalized.upper().replace(" ", "_")
 
 
-def estimate_commission_per_sale(product: Produto) -> tuple[Decimal | None, str]:
-    """Retorna comissão potencial por venda quando a fonte possui base suficiente."""
-    fixed = Decimal(product.comissao_valor or ZERO)
-    if fixed > 0:
-        return fixed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "valor informado na coleta"
+def effective_commission_rate(product: Produto) -> tuple[Decimal, bool]:
+    """Retorna (taxa_percentual, eh_estimada_por_marketplace).
+
+    Descarta taxas irreais (> 30%, como 100% gravado por parse de preço)
+    e usa a taxa média padrão do marketplace como fallback.
+    """
+    percentage = Decimal(product.comissao_porcentagem or ZERO)
+    if ZERO < percentage <= MAX_VALID_COMMISSION_RATE:
+        return percentage, False
 
     price = product.preco_atual
-    percentage = Decimal(product.comissao_porcentagem or ZERO)
-    if percentage > 0 and (price is None or Decimal(price) <= 0):
+    fixed = Decimal(product.comissao_valor or ZERO)
+    if fixed > ZERO and price is not None and Decimal(price) > ZERO:
+        inferred = (fixed * Decimal("100") / Decimal(price)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        if ZERO < inferred <= MAX_VALID_COMMISSION_RATE:
+            return inferred, False
+
+    platform = normalize_platform(product.marketplace)
+    fallback = DEFAULT_MARKETPLACE_COMMISSION_RATES.get(platform, ZERO)
+    return fallback, fallback > ZERO
+
+
+def estimate_commission_per_sale(product: Produto) -> tuple[Decimal | None, str]:
+    """Retorna comissão potencial por venda quando a fonte possui base suficiente."""
+    price = product.preco_atual
+    fixed = Decimal(product.comissao_valor or ZERO)
+    if fixed > ZERO:
+        if price is None or Decimal(price) <= ZERO or fixed <= (Decimal(price) * MAX_VALID_COMMISSION_RATE / Decimal("100")):
+            return fixed.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "valor informado na coleta"
+
+    percentage, is_fallback = effective_commission_rate(product)
+    if percentage > ZERO and (price is None or Decimal(price) <= ZERO):
         return None, "percentual informado; preço atual ausente para estimar o valor por venda"
-    if price is not None and Decimal(price) > 0 and percentage > 0:
+    if price is not None and Decimal(price) > ZERO and percentage > ZERO:
         estimate = (Decimal(price) * percentage / Decimal("100")).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP
         )
-        if estimate > 0:
-            return estimate, "estimativa pelo preço atual e percentual de comissão informado"
+        if estimate > ZERO:
+            origem = (
+                f"estimativa pela taxa média do marketplace ({percentage}%)"
+                if is_fallback
+                else "estimativa pelo preço atual e percentual de comissão informado"
+            )
+            return estimate, origem
     return None, "comissão por venda não informada"
 
 
@@ -132,7 +170,7 @@ def score_personalized_product(
 ) -> tuple[Decimal | None, str, Decimal, str]:
     """Score 0–100; os pontos e a justificativa são reproduzíveis e não são previsão."""
     now = now or timezone.now()
-    points = Decimal("5.00")  # base de ordenação, não representa desempenho.
+    points = Decimal("5.00")
     reasons: list[str] = []
 
     niche_score, niche_reason = _niche_points(profile, product)
@@ -149,8 +187,6 @@ def score_personalized_product(
         points += Decimal("20.00")
         reasons.append("marketplace está entre as plataformas preferidas")
 
-    # O catálogo já afiliado entra como contexto, não como fonte de performance.
-    # O peso máximo combinado é 12 pontos e não representa popularidade ou lucro.
     portfolio = portfolio or []
     portfolio_categories = {normalize_text(category) for category, _platform in portfolio if category}
     portfolio_platforms = {normalize_platform(platform) for _category, platform in portfolio if platform}
@@ -176,7 +212,7 @@ def score_personalized_product(
             reasons.append("comissão potencial comparada à escala da meta de investimento informada")
         elif not return_goal:
             reasons.append(commission_source)
-    elif product.comissao_porcentagem and Decimal(product.comissao_porcentagem) > 0:
+    elif product.comissao_porcentagem and ZERO < Decimal(product.comissao_porcentagem) <= MAX_VALID_COMMISSION_RATE:
         points += min(Decimal(product.comissao_porcentagem), Decimal("10.00"))
         reasons.append("percentual de comissão informado; valor por venda sem base de preço")
 
@@ -186,8 +222,6 @@ def score_personalized_product(
         points += discount_points
         reasons.append(f"preço atual registra desconto de {discount_pct}% sobre o preço anterior")
 
-    # O serviço de ranking anota os dois últimos preços com Subquery para evitar
-    # uma consulta adicional por produto. A função continua utilizável isoladamente.
     if hasattr(product, "_issue11_preco_mais_recente"):
         history = [
             product._issue11_preco_mais_recente,

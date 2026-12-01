@@ -23,6 +23,9 @@ HOSTS_AFILIADOS = (
     "magazineluiza.onelink.me",
 )
 
+# Nenhuma comissão real de varejo passa de 30%
+MAX_COMISSAO_PERCENTUAL = Decimal("30.00")
+
 
 def normalizar_preco(valor):
     """Normaliza textos de preço do Magalu para o formato monetário brasileiro."""
@@ -108,7 +111,6 @@ def _coletar_candidatos_dom(driver, somente_visiveis=True):
         except Exception:
             pass
 
-    # Primeiro procuramos dentro dos containers que parecem ser o modal.
     containers = []
     vistos = set()
     for elemento in elementos:
@@ -122,7 +124,10 @@ def _coletar_candidatos_dom(driver, somente_visiveis=True):
 
     def adicionar_elementos(container):
         try:
-            encontrados = container.find_elements(By.CSS_SELECTOR, "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]")
+            encontrados = container.find_elements(
+                By.CSS_SELECTOR,
+                "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]",
+            )
             for elemento in encontrados:
                 if somente_visiveis and not elemento.is_displayed():
                     continue
@@ -135,10 +140,11 @@ def _coletar_candidatos_dom(driver, somente_visiveis=True):
     for container in containers:
         adicionar_elementos(container)
 
-    # Depois, DOM visível geral. Isso cobre layouts em que o modal não possui
-    # role/data-testid estável.
     try:
-        for elemento in driver.find_elements(By.CSS_SELECTOR, "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]"):
+        for elemento in driver.find_elements(
+            By.CSS_SELECTOR,
+            "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]",
+        ):
             if somente_visiveis and not elemento.is_displayed():
                 continue
             for valor in _valor_elemento(elemento):
@@ -186,6 +192,33 @@ def _coletar_candidatos_shadow_dom(driver):
         return []
 
 
+def _coletar_textos_shadow_dom(driver):
+    """Extrai textos dentro de shadow roots abertos (ex: modal Parceiro Magalu)."""
+    script = r"""
+    const out = [];
+    function visit(root) {
+        if (!root || !root.querySelectorAll) return;
+        for (const el of root.querySelectorAll('*')) {
+            if (el.shadowRoot) {
+                const parts = [];
+                for (const node of el.shadowRoot.querySelectorAll('*')) {
+                    const t = (node.innerText || node.textContent || '').trim();
+                    if (t && t.length <= 200) parts.push(t);
+                }
+                if (parts.length) out.push(parts.join(' | '));
+                visit(el.shadowRoot);
+            }
+        }
+    }
+    visit(document);
+    return out;
+    """
+    try:
+        return driver.execute_script(script) or []
+    except Exception:
+        return []
+
+
 def _fechar_modal(driver):
     try:
         driver.execute_script(
@@ -200,7 +233,7 @@ def _encontrar_botao_gerar(driver):
     seletores = [
         (By.CSS_SELECTOR, '[data-testid="phm-button-desktop"]'),
         (By.CSS_SELECTOR, '[data-testid="generate-link-button"]'),
-        (By.XPATH, "//*[self::button or self::a][contains(normalize-space(.), 'Gerar link')]")
+        (By.XPATH, "//*[self::button or self::a][contains(normalize-space(.), 'Gerar link')]"),
     ]
     ultimo_erro = None
     for seletor in seletores:
@@ -219,21 +252,12 @@ def _capturar_link_apos_clique(driver, links_antes):
 
     def procurar(_driver):
         candidatos = []
-
-        # 1) Modal / DOM visível.
         candidatos.extend(_coletar_candidatos_dom(_driver, somente_visiveis=True))
-
-        # 2) Shadow DOM aberto.
         candidatos.extend(_coletar_candidatos_shadow_dom(_driver))
-
-        # 3) URL atual, caso o mecanismo tenha redirecionado.
         try:
             candidatos.append(_driver.current_url)
         except Exception:
             pass
-
-        # 4) page_source como último recurso. Útil para conteúdo injetado sem
-        # atributo óbvio no elemento que o Selenium encontra.
         try:
             candidatos.extend(extrair_links_validos_de_texto(_driver.page_source))
         except Exception:
@@ -241,9 +265,6 @@ def _capturar_link_apos_clique(driver, links_antes):
 
         for candidato in candidatos:
             if validar_link_afiliado(candidato):
-                # Se já existia antes do clique, ainda aceitamos quando veio de
-                # um elemento visível do modal. Caso venha somente de page_source,
-                # o chamador pode tentar novamente antes de aceitar um valor velho.
                 return candidato
         return False
 
@@ -282,7 +303,10 @@ def _diagnostico_falha(driver, url_produto, tentativa):
             try:
                 texto = (modal.text or "").strip()
                 linhas.append(f"Modal {indice} texto: {texto[:1500]}")
-                elementos = modal.find_elements(By.CSS_SELECTOR, "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]")
+                elementos = modal.find_elements(
+                    By.CSS_SELECTOR,
+                    "input, textarea, a[href], [data-url], [data-href], [data-link], [data-value]",
+                )
                 linhas.append(f"Modal {indice} elementos relevantes: {len(elementos)}")
                 for elemento in elementos[:30]:
                     valores = _valor_elemento(elemento)
@@ -305,8 +329,6 @@ def _diagnostico_falha(driver, url_produto, tentativa):
     except Exception as erro:
         linhas.append(f"Erro ao ler texto da página: {erro}")
 
-    # O diagnóstico propositalmente não grava page_source completo, cookies,
-    # localStorage ou sessionStorage.
     return " | ".join(linhas)
 
 
@@ -373,7 +395,7 @@ def _normalizar_percentual(valor):
         percentual = Decimal(texto)
     except (InvalidOperation, ValueError):
         return Decimal("0.00")
-    if percentual < 0 or percentual > 100:
+    if percentual <= 0 or percentual > MAX_COMISSAO_PERCENTUAL:
         return Decimal("0.00")
     return percentual.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -391,49 +413,47 @@ def _normalizar_valor_monetario(valor):
 
 
 def _extrair_comissao_texto(texto):
-    """Extrai comissão de textos do modal/página sem depender de um seletor fixo."""
+    """Extrai somente porcentagem explícita de comissão (ignora R$ soltos de preço)."""
     if not texto:
         return Decimal("0.00"), None
 
     texto = re.sub(r"\s+", " ", str(texto))
-    rotulo = re.compile(r"(?:comiss(?:ão|ao)|commission)", re.IGNORECASE)
+    rotulo = re.compile(
+        r"(?:comiss(?:ão|ao)|commission|sua\s+comiss(?:ão|ao)|ganhe(?:\s+at[ée])?|remunera(?:ç|c)(?:ão|ao))",
+        re.IGNORECASE,
+    )
     percentual_regex = re.compile(r"([0-9]+(?:[.,][0-9]{1,2})?)\s*%")
-    valor_regex = re.compile(r"R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{2})|[0-9]+(?:,[0-9]{2})?)")
 
     for match_rotulo in rotulo.finditer(texto):
-        trecho = texto[match_rotulo.start():min(len(texto), match_rotulo.end() + 140)]
+        trecho = texto[match_rotulo.start():min(len(texto), match_rotulo.end() + 45)]
         match_percentual = percentual_regex.search(trecho)
         if not match_percentual:
             continue
         percentual = _normalizar_percentual(match_percentual.group(1))
-        if percentual <= 0:
-            continue
-        valor_match = valor_regex.search(trecho)
-        valor = _normalizar_valor_monetario(valor_match.group(1)) if valor_match else None
-        return percentual, valor
+        if percentual > 0:
+            return percentual, None
 
-    # Também aceita layouts que exibem a porcentagem antes do rótulo.
     for match_percentual in percentual_regex.finditer(texto):
-        trecho = texto[match_percentual.start():min(len(texto), match_percentual.end() + 80)]
+        trecho = texto[max(0, match_percentual.start() - 35):min(len(texto), match_percentual.end() + 35)]
         if rotulo.search(trecho):
             percentual = _normalizar_percentual(match_percentual.group(1))
-            valor_match = valor_regex.search(trecho)
-            valor = _normalizar_valor_monetario(valor_match.group(1)) if valor_match else None
-            return percentual, valor
+            if percentual > 0:
+                return percentual, None
 
     return Decimal("0.00"), None
 
 
 def _capturar_comissao(driver, preco_atual=None):
-    """Captura a comissão exibida pelo Magalu, com fallback seguro para 0%.
-
-    A interface do marketplace pode mudar; por isso a extração prioriza textos
-    de modais visíveis e atributos que contenham 'comissao/commission', em vez
-    de depender de um único seletor frágil. Nenhuma credencial é registrada.
-    """
+    """Captura a comissão exibida pelo Magalu (DOM normal + Shadow DOM)."""
     textos = []
+
+    textos.extend(_coletar_textos_shadow_dom(driver))
+
     try:
-        modais = driver.find_elements(By.CSS_SELECTOR, '[role="dialog"], [aria-modal="true"], [data-testid*="modal"], [data-testid*="dialog"]')
+        modais = driver.find_elements(
+            By.CSS_SELECTOR,
+            '[role="dialog"], [aria-modal="true"], [data-testid*="modal"], [data-testid*="dialog"]',
+        )
         for modal in modais:
             try:
                 if modal.is_displayed():
@@ -446,7 +466,11 @@ def _capturar_comissao(driver, preco_atual=None):
         pass
 
     try:
-        for elemento in driver.find_elements(By.CSS_SELECTOR, '[data-testid*="comiss"], [data-testid*="commission"], [class*="comiss"], [class*="commission"], [aria-label*="comiss"], [aria-label*="commission"]'):
+        for elemento in driver.find_elements(
+            By.CSS_SELECTOR,
+            '[data-testid*="comiss"], [data-testid*="commission"], '
+            '[class*="comiss"], [class*="commission"], [aria-label*="comiss"]',
+        ):
             try:
                 if elemento.is_displayed():
                     texto = (elemento.text or elemento.get_attribute("aria-label") or "").strip()
@@ -457,22 +481,17 @@ def _capturar_comissao(driver, preco_atual=None):
     except Exception:
         pass
 
-    try:
-        body = driver.find_element(By.TAG_NAME, "body").text
-        if body:
-            textos.append(body)
-    except Exception:
-        pass
+    preco_num = _normalizar_valor_monetario(preco_atual)
 
     for texto in textos:
-        percentual, valor = _extrair_comissao_texto(texto)
-        if percentual > 0 or valor is not None:
-            if valor is None and percentual > 0 and preco_atual is not None:
-                try:
-                    valor = (Decimal(str(preco_atual).replace("R$", "").replace(".", "").replace(",", ".")) * percentual / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                except (InvalidOperation, ValueError):
-                    valor = None
-            return percentual, valor or Decimal("0.00")
+        percentual, _ = _extrair_comissao_texto(texto)
+        if percentual > 0:
+            valor = Decimal("0.00")
+            if preco_num and preco_num > 0:
+                valor = (preco_num * percentual / Decimal("100")).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+            return percentual, valor
 
     return Decimal("0.00"), Decimal("0.00")
 
@@ -492,7 +511,6 @@ def _tentativa_gerar_link(driver, url_produto, tentativa):
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", botao)
     time.sleep(0.4)
 
-    # Snapshot antes do clique para identificar links que já estavam na página.
     try:
         links_antes = _coletar_candidatos_dom(driver, somente_visiveis=False)
     except Exception:
@@ -506,7 +524,7 @@ def _tentativa_gerar_link(driver, url_produto, tentativa):
         if validar_link_afiliado(link):
             comissao_porcentagem, comissao_valor = _capturar_comissao(driver, preco_atual)
             log_ok(f"Link de afiliado obtido na tentativa {tentativa}: {link}")
-            log_info(f"Comissão capturada: {comissao_porcentagem}%")
+            log_info(f"Comissão capturada: {comissao_porcentagem}% (R$ {comissao_valor})")
             _fechar_modal(driver)
             return link, preco_anterior, preco_atual, imagem_url, nome_produto, comissao_porcentagem, comissao_valor, None
     except Exception as erro:
@@ -521,13 +539,7 @@ def _tentativa_gerar_link(driver, url_produto, tentativa):
 
 
 def gerar_link_afiliado(driver, wait, url_produto):
-    """
-    Gera e captura o link afiliado com tentativas limitadas.
-
-    Importante: falhar não trava a fila. Depois de MAX_TENTATIVAS_AFILIADO
-    tentativas independentes, o produto é retornado como REVISAR e o bot
-    pode seguir para o próximo.
-    """
+    """Gera e captura o link afiliado com tentativas limitadas."""
     print("\n" + "-" * 70)
     print("PROCESSANDO PRODUTO")
     print("-" * 70)
