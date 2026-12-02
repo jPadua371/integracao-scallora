@@ -71,9 +71,23 @@ export default function SignUp() {
     }
 
     const cpfDigits = String(cpf?.value ?? "").replace(/\D/g, "");
-    if (cpfDigits.length !== 11 || /^(\d)\1+$/.test(cpfDigits)) {
+    const isValidCpfDigits = (digits) => {
+      if (digits.length !== 11 || /^(\d)\1+$/.test(digits)) return false;
+      let sum = 0;
+      for (let i = 0; i < 9; i++) sum += parseInt(digits[i], 10) * (10 - i);
+      let rev = 11 - (sum % 11);
+      if (rev === 10 || rev === 11) rev = 0;
+      if (rev !== parseInt(digits[9], 10)) return false;
+      sum = 0;
+      for (let i = 0; i < 10; i++) sum += parseInt(digits[i], 10) * (11 - i);
+      rev = 11 - (sum % 11);
+      if (rev === 10 || rev === 11) rev = 0;
+      return rev === parseInt(digits[10], 10);
+    };
+
+    if (!isValidCpfDigits(cpfDigits)) {
       setCpfError(true);
-      setCpfErrorMessage("Por favor, insira um CPF válido (11 dígitos).");
+      setCpfErrorMessage("Por favor, insira um CPF válido.");
       isValid = false;
     } else {
       setCpfError(false);
@@ -102,20 +116,24 @@ export default function SignUp() {
       }
       const receitaData = await receitaRes.json();
       const birthStr = receitaData?.data_nascimento || receitaData?.nascimento;
-      if (birthStr) {
-        const birthDate = new Date(birthStr);
-        const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-          age--;
-        }
-        if (age < 18) {
-          setSubmitting(false);
-          setCpfError(true);
-          setCpfErrorMessage("Cadastro permitido apenas para maiores de 18 anos.");
-          return;
-        }
+      if (!birthStr) {
+        setSubmitting(false);
+        setCpfError(true);
+        setCpfErrorMessage("Não foi possível confirmar a data de nascimento pela Receita Federal.");
+        return;
+      }
+      const birthDate = new Date(birthStr);
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+      if (Number.isNaN(age) || age < 18) {
+        setSubmitting(false);
+        setCpfError(true);
+        setCpfErrorMessage("Cadastro permitido apenas para maiores de 18 anos.");
+        return;
       }
     } catch {
       setSubmitting(false);

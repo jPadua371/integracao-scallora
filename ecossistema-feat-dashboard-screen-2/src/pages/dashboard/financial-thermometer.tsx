@@ -16,7 +16,6 @@ import {
   Percent,
   CalendarCheck2,
   Lightbulb,
-  Bell,
 } from "lucide-react";
 import type { BackendThermometer } from "../../services/metricsApi";
 
@@ -576,117 +575,6 @@ export default function FinancialThermometer({
           </p>
         </div>
       </div>
-
-      {/* Notificações Diretas (Meta e Limite Negativo) */}
-      <DirectNotificationsCard backendThermometer={backendThermometer} />
-    </div>
-  );
-}
-
-function DirectNotificationsCard({
-  backendThermometer,
-}: {
-  backendThermometer?: BackendThermometer | null;
-}) {
-  const [goalInput, setGoalInput] = useState<string>(() => {
-    try {
-      return localStorage.getItem("scallora_thermometer_goal") || "";
-    } catch {
-      return "";
-    }
-  });
-  const [negativeLimitInput, setNegativeLimitInput] = useState<string>(() => {
-    try {
-      return localStorage.getItem("scallora_thermometer_negative_limit") || "";
-    } catch {
-      return "";
-    }
-  });
-  const [savedFeedback, setSavedFeedback] = useState(false);
-
-  const handleSaveAlerts = (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      localStorage.setItem("scallora_thermometer_goal", goalInput);
-      localStorage.setItem("scallora_thermometer_negative_limit", negativeLimitInput);
-      setSavedFeedback(true);
-      setTimeout(() => setSavedFeedback(false), 2500);
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const netResult =
-    backendThermometer && backendThermometer.status === "available"
-      ? (backendThermometer.approved_commission_month ?? 0) -
-        (backendThermometer.expenses_month ?? 0)
-      : null;
-
-  const parsedGoal = parseFloat(goalInput.replace(",", "."));
-  const parsedNegLimit = parseFloat(negativeLimitInput.replace(",", "."));
-
-  const hitGoal =
-    netResult !== null && !Number.isNaN(parsedGoal) && parsedGoal > 0 && netResult >= parsedGoal;
-  const hitNegativeLimit =
-    netResult !== null &&
-    !Number.isNaN(parsedNegLimit) &&
-    netResult <= (parsedNegLimit > 0 ? -parsedNegLimit : parsedNegLimit);
-
-  return (
-    <div className="mt-4 p-4 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-900/95 dark:bg-gray-950 text-gray-100">
-      <div className="flex items-start gap-3">
-        <div className="h-8 w-8 rounded-lg bg-gray-800 border border-gray-700/80 flex items-center justify-center shrink-0">
-          <Bell className="h-4 w-4 text-gray-200" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-white">Notificações Diretas</p>
-          <p className="text-xs text-gray-400 leading-relaxed mt-1">
-            Notificações diretas para o cliente ao entrar em limite negativo ou meta atingida definido pelo mesmo anteriormente.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSaveAlerts} className="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
-        <div>
-          <label className="block text-[11px] text-gray-400 mb-1">Meta de lucro (R$)</label>
-          <input
-            type="number"
-            step="0.01"
-            placeholder="Ex: 5000"
-            value={goalInput}
-            onChange={(e) => setGoalInput(e.target.value)}
-            className="w-full h-8 px-2.5 text-xs rounded-md bg-gray-800/90 border border-gray-700 text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] text-gray-400 mb-1">Limite negativo (R$)</label>
-          <input
-            type="number"
-            step="0.01"
-            placeholder="Ex: -500"
-            value={negativeLimitInput}
-            onChange={(e) => setNegativeLimitInput(e.target.value)}
-            className="w-full h-8 px-2.5 text-xs rounded-md bg-gray-800/90 border border-gray-700 text-gray-100 placeholder-gray-500 focus:outline-none focus:border-blue-500"
-          />
-        </div>
-        <button
-          type="submit"
-          className="h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors"
-        >
-          {savedFeedback ? "Salvo!" : "Salvar alerta"}
-        </button>
-      </form>
-
-      {hitGoal && (
-        <div className="mt-3 p-2.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs">
-          Alerta: sua meta de lucro foi atingida!
-        </div>
-      )}
-      {hitNegativeLimit && (
-        <div className="mt-3 p-2.5 rounded-md bg-red-500/15 border border-red-500/30 text-red-300 text-xs">
-          Alerta: sua operação entrou no limite negativo definido.
-        </div>
-      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   Trash2,
   Plus,
   LucideIcon,
+  Bell,
 } from "lucide-react";
 import { motion, Variants, animate, useMotionValue } from "framer-motion";
 import { NotificationPopover } from "../../components/ui/notification-popover";
@@ -679,6 +680,8 @@ export function Metrics({ isDark }: MetricsProps) {
             <MemoizedMetricsGrid items={mainGridItems} layoutMode={layoutMode} />
           )}
         </motion.section>
+
+        <DirectNotificationsCard />
       </motion.div>
 
       <div className="custom-modal-no-arrows">
@@ -692,6 +695,87 @@ export function Metrics({ isDark }: MetricsProps) {
           onDeleteSection={() => handleDeleteSection()}
         />
       </div>
+    </div>
+  );
+}
+
+function DirectNotificationsCard() {
+  const [goalInput, setGoalInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem("scallora_thermometer_goal") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [negativeLimitInput, setNegativeLimitInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem("scallora_thermometer_negative_limit") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [savedFeedback, setSavedFeedback] = useState(false);
+
+  const handleSaveAlerts = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      localStorage.setItem("scallora_thermometer_goal", goalInput);
+      localStorage.setItem("scallora_thermometer_negative_limit", negativeLimitInput);
+      setSavedFeedback(true);
+      setTimeout(() => setSavedFeedback(false), 2500);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  return (
+    <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs">
+      <div className="flex items-start gap-3">
+        <div className="h-8 w-8 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700/80 flex items-center justify-center shrink-0">
+          <Bell className="h-4 w-4 text-gray-700 dark:text-gray-200" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-gray-900 dark:text-white">Notificações Diretas</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mt-1">
+            Notificações diretas para o cliente ao entrar em limite negativo ou meta atingida definido pelo mesmo anteriormente.
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSaveAlerts} className="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+        <div>
+          <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1">
+            Meta de lucro (R$)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="Ex: 5000"
+            value={goalInput}
+            onChange={(e) => setGoalInput(e.target.value)}
+            className="w-full h-8 px-2.5 text-xs rounded-md bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1">
+            Limite negativo (R$)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="Ex: -500"
+            value={negativeLimitInput}
+            onChange={(e) => setNegativeLimitInput(e.target.value)}
+            className="w-full h-8 px-2.5 text-xs rounded-md bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          />
+        </div>
+        <button
+          type="submit"
+          className="h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors"
+        >
+          {savedFeedback ? "Salvo!" : "Salvar alerta"}
+        </button>
+      </form>
     </div>
   );
 }
