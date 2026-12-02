@@ -1,11 +1,5 @@
 import * as React from 'react';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogContentText from '@mui/material/DialogContentText';
-import DialogTitle from '@mui/material/DialogTitle';
-import OutlinedInput from '@mui/material/OutlinedInput';
+import { AuthField } from '../../components/AuthPrimitives';
 
 interface ForgotPasswordProps {
   open: boolean;
@@ -13,47 +7,71 @@ interface ForgotPasswordProps {
 }
 
 export default function ForgotPassword({ open, handleClose }: ForgotPasswordProps) {
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, handleClose]);
+
+  if (!open) {
+    return null;
+  }
+
   return (
-    <Dialog
-      open={open}
-      onClose={handleClose}
-      slotProps={{
-        paper: {
-          component: 'form',
-          onSubmit: (event: React.SubmitEvent<HTMLFormElement>) => {
-            event.preventDefault();
-            handleClose();
-          },
-          sx: { backgroundImage: 'none' },
-        },
+    <div
+      className="auth-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="forgot-password-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          handleClose();
+        }
       }}
     >
-      <DialogTitle>Reset password</DialogTitle>
-      <DialogContent
-        sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}
+      <form
+        className="auth-modal-panel"
+        onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          handleClose();
+        }}
       >
-        <DialogContentText>
-          Enter your account&apos;s email address, and we&apos;ll send you a link to
-          reset your password.
-        </DialogContentText>
-        <OutlinedInput
+        <h2 id="forgot-password-title" className="auth-modal-title">
+          Redefinir senha
+        </h2>
+        <p className="auth-modal-desc">
+          Informe o e-mail da sua conta para receber as instruções de recuperação de senha.
+        </p>
+
+        <AuthField
+          id="forgot-email"
+          name="email"
+          type="email"
+          label="E-mail"
+          placeholder="suaconta@email.com"
+          autoComplete="email"
           autoFocus
           required
-          margin="dense"
-          id="email"
-          name="email"
-          label="Email address"
-          placeholder="Email address"
-          type="email"
-          fullWidth
         />
-      </DialogContent>
-      <DialogActions sx={{ pb: 3, px: 3 }}>
-        <Button onClick={handleClose}>Cancel</Button>
-        <Button variant="contained" type="submit">
-          Continue
-        </Button>
-      </DialogActions>
-    </Dialog>
+
+        <div className="auth-modal-actions">
+          <button
+            type="button"
+            className="auth-btn-inline-secondary"
+            onClick={handleClose}
+          >
+            Cancelar
+          </button>
+          <button type="submit" className="auth-btn-inline-primary">
+            Continuar
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
