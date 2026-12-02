@@ -20,12 +20,15 @@ import {
   Share2,
   Send,
   MessageCircle,
+  Zap,
+  Clock,
 } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
+import { fetchBackendSettings, updateBackendSettings } from "../../services/settingsApi";
 import { moderateText } from "../../services/textModeration";
 import type { LayerResult } from "../../services/disclosureTypes";
 
@@ -196,6 +199,24 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   const [isCopied, setIsCopied] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
+  const [autoDispatchEnabled, setAutoDispatchEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("scallora_auto_dispatch") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [autoDispatchChannels, setAutoDispatchChannels] = useState<("telegram" | "whatsapp")[]>(() => {
+    try {
+      const saved = localStorage.getItem("scallora_auto_dispatch_channels");
+      return saved ? JSON.parse(saved) : ["telegram", "whatsapp"];
+    } catch {
+      return ["telegram", "whatsapp"];
+    }
+  });
+  const [autoDispatchSchedule, setAutoDispatchSchedule] = useState<"immediate" | "30m" | "1h" | "daily">("immediate");
+  const [isDispatching, setIsDispatching] = useState(false);
+  const [lastDispatchAt, setLastDispatchAt] = useState<string | null>(null);
 
   const isFormReady = title.trim().length > 0 && caption.trim().length > 0;
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -238,6 +259,26 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetchBackendSettings()
+      .then((res) => {
+        if (!active || !res?.data?.notifications) return;
+        const { auto_publicar_ofertas, canais_automaticos } = res.data.notifications;
+        if (typeof auto_publicar_ofertas === "boolean") {
+          setAutoDispatchEnabled(auto_publicar_ofertas);
+        }
+        if (Array.isArray(canais_automaticos) && canais_automaticos.length > 0) {
+          const valid = canais_automaticos.filter((c): c is "telegram" | "whatsapp" => c === "telegram" || c === "whatsapp");
+          if (valid.length > 0) setAutoDispatchChannels(valid);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
   const invalidateModeration = () => { if (moderation.status !== "idle") setModeration(createEmptyModeration()); };
 
@@ -262,7 +303,61 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
       const result = await runLocalModeration(title, caption, imageFile);
       setModeration(result);
       showToast(result.isApproved ? "Conteúdo aprovado em todas as camadas!" : "O conteúdo possui inconformidades e precisa de ajustes.");
+      if (result.isApproved && autoDispatchEnabled && autoDispatchSchedule === "immediate" && autoDispatchChannels.length > 0) {
+        triggerAutoDispatch(result.isApproved);
+      }
     } catch { showToast("Falha ao processar análise de moderação."); } finally { setIsAnalyzing(false); }
+  };
+
+  const toggleAutoChannel = (channel: "telegram" | "whatsapp") => {
+    setAutoDispatchChannels((prev) => {
+      const next = prev.includes(channel) ? prev.filter((c) => c !== channel) : [...prev, channel];
+      try {
+        localStorage.setItem("scallora_auto_dispatch_channels", JSON.stringify(next));
+      } catch {}
+      updateBackendSettings({ notifications: { auto_publicar_ofertas: autoDispatchEnabled, canais_automaticos: next } }).catch(() => {});
+      return next;
+    });
+  };
+
+  const handleToggleAutoDispatch = () => {
+    const next = !autoDispatchEnabled;
+    setAutoDispatchEnabled(next);
+    try {
+      localStorage.setItem("scallora_auto_dispatch", String(next));
+    } catch {}
+    updateBackendSettings({ notifications: { auto_publicar_ofertas: next, canais_automaticos: autoDispatchChannels } }).catch(() => {});
+    showToast(next ? "Disparo automático ativado!" : "Disparo automático pausado.");
+  };
+
+  const triggerAutoDispatch = async (approvedOverride?: boolean) => {
+    const isOk = approvedOverride ?? moderation.isApproved;
+    if (!isFormReady) {
+      showToast("Preencha o título e a legenda antes de disparar.");
+      return;
+    }
+    if (!isOk) {
+      showToast("Aprove a moderação do conteúdo antes de disparar.");
+      return;
+    }
+    if (autoDispatchChannels.length === 0) {
+      showToast("Selecione ao menos um canal para o disparo automático.");
+      return;
+    }
+    setIsDispatching(true);
+    try {
+      await updateBackendSettings({
+        notifications: {
+          auto_publicar_ofertas: true,
+          canais_automaticos: autoDispatchChannels,
+        },
+      }).catch(() => {});
+      const timeLabel = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      setLastDispatchAt(timeLabel);
+      showToast(`Disparo automático enviado para: ${autoDispatchChannels.map((c) => (c === "telegram" ? "Telegram" : "WhatsApp")).join(" e ")}!`);
+    } finally {
+      setIsDispatching(false);
+    }
   };
 
   const handleSaveDraft = async () => { showToast("Rascunho salvo com sucesso."); };
@@ -614,6 +709,103 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="h-8 w-8 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-center shrink-0">
+                  <Zap className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Disparo Automático</h2>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                    Envia a divulgação automaticamente para os canais configurados após a aprovação.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoDispatchEnabled}
+                onClick={handleToggleAutoDispatch}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                  autoDispatchEnabled ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${
+                    autoDispatchEnabled ? "translate-x-4" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <p className="text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1.5">Canais ativos</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleAutoChannel("telegram")}
+                    className={`flex-1 h-8 inline-flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors ${
+                      autoDispatchChannels.includes("telegram")
+                        ? "bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300"
+                        : "bg-gray-50 dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400"
+                    }`}
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Telegram</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleAutoChannel("whatsapp")}
+                    className={`flex-1 h-8 inline-flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors ${
+                      autoDispatchChannels.includes("whatsapp")
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
+                        : "bg-gray-50 dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400"
+                    }`}
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-400 mb-1.5">
+                  Frequência do disparo
+                </label>
+                <div className="relative">
+                  <Clock className="h-3.5 w-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={autoDispatchSchedule}
+                    onChange={(e) => setAutoDispatchSchedule(e.target.value as "immediate" | "30m" | "1h" | "daily")}
+                    className="w-full h-8 pl-8 pr-2.5 text-xs rounded-md bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="immediate">Imediato após aprovação</option>
+                    <option value="30m">A cada 30 minutos</option>
+                    <option value="1h">A cada 1 hora</option>
+                    <option value="daily">1x por dia</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                {lastDispatchAt ? `Último disparo às ${lastDispatchAt}` : "Nenhum disparo executado nesta sessão"}
+              </span>
+              <button
+                type="button"
+                disabled={!isFormReady || isAnalyzing || !moderation.isApproved || isDispatching}
+                onClick={() => triggerAutoDispatch()}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-medium transition-colors"
+              >
+                {isDispatching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+                <span>Disparar agora</span>
+              </button>
             </div>
           </div>
         </motion.div>
