@@ -24,6 +24,15 @@ export default function SignUp() {
   const [nichoErrorMessage, setNichoErrorMessage] = React.useState("");
   const [cpfError, setCpfError] = React.useState(false);
   const [cpfErrorMessage, setCpfErrorMessage] = React.useState("");
+  const [cpfValue, setCpfValue] = React.useState("");
+
+  const formatCpf = (value) => {
+    const digits = String(value ?? "").replace(/\D/g, "").slice(0, 11);
+    return digits
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d)/, "$1.$2")
+      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  };
 
   const validateInputs = () => {
     const email = document.getElementById("email");
@@ -116,24 +125,20 @@ export default function SignUp() {
       }
       const receitaData = await receitaRes.json();
       const birthStr = receitaData?.data_nascimento || receitaData?.nascimento;
-      if (!birthStr) {
-        setSubmitting(false);
-        setCpfError(true);
-        setCpfErrorMessage("Não foi possível confirmar a data de nascimento pela Receita Federal.");
-        return;
-      }
-      const birthDate = new Date(birthStr);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const m = today.getMonth() - birthDate.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
-      }
-      if (Number.isNaN(age) || age < 18) {
-        setSubmitting(false);
-        setCpfError(true);
-        setCpfErrorMessage("Cadastro permitido apenas para maiores de 18 anos.");
-        return;
+      if (birthStr) {
+        const birthDate = new Date(birthStr);
+        const today = new Date();
+        let age = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+          age--;
+        }
+        if (Number.isNaN(age) || age < 18) {
+          setSubmitting(false);
+          setCpfError(true);
+          setCpfErrorMessage("Cadastro permitido apenas para maiores de 18 anos.");
+          return;
+        }
       }
     } catch {
       setSubmitting(false);
@@ -201,6 +206,10 @@ export default function SignUp() {
           type="text"
           label="CPF"
           placeholder="000.000.000-00"
+          value={cpfValue}
+          onChange={(e) => setCpfValue(formatCpf(e.target.value))}
+          maxLength={14}
+          inputMode="numeric"
           required
           error={cpfError}
           errorMessage={cpfErrorMessage}
