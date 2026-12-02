@@ -213,16 +213,21 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   useEffect(() => {
     let active = true;
     productsApi
-      .getProducts({ page_size: 50 })
+      .getProducts({ page_size: 50, status: "active" })
       .then((res) => {
         if (!active) return;
         setCatalogProducts(
-          (res.results || []).map((p: CatalogProduct) => ({
-            id: p.id,
-            name: p.name,
-            marketplaceName: p.platform_display_name || p.platform,
-            affiliateUrl: p.affiliate_link || p.original_url || "",
-          }))
+          (res.results || [])
+            .filter((p: CatalogProduct) => {
+              const itemStatus = p.status || (p.affiliate_link ? "active" : "pending_link");
+              return Boolean(p.affiliate_link) && itemStatus === "active";
+            })
+            .map((p: CatalogProduct) => ({
+              id: p.id,
+              name: p.name,
+              marketplaceName: p.platform_display_name || p.platform,
+              affiliateUrl: p.affiliate_link || "",
+            }))
         );
       })
       .catch(() => {
@@ -419,7 +424,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               </div>
 
               <AnimatePresence>
-                {isFormReady && (
+                {isFormReady && !isAnalyzing && moderation.isApproved && (
                   <motion.div
                     ref={shareMenuRef}
                     initial={{ opacity: 0, scale: 0.95 }}
@@ -580,7 +585,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
                 )}
               </div>
 
-              {isFormReady && (
+              {isFormReady && !isAnalyzing && moderation.isApproved && (
                 <div className="pt-3 border-t border-gray-200/80 dark:border-gray-800 flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-gray-500 dark:text-gray-400 mr-1">Envio rápido:</span>
                   <button
