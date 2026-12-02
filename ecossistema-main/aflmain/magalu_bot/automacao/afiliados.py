@@ -413,7 +413,7 @@ def _normalizar_valor_monetario(valor):
 
 
 def _extrair_comissao_texto(texto):
-    """Extrai somente porcentagem explícita de comissão (ignora R$ soltos de preço)."""
+    """Extrai porcentagem explícita ou valor em R$ associado ao rótulo de comissão."""
     if not texto:
         return Decimal("0.00"), None
 
@@ -423,15 +423,20 @@ def _extrair_comissao_texto(texto):
         re.IGNORECASE,
     )
     percentual_regex = re.compile(r"([0-9]+(?:[.,][0-9]{1,2})?)\s*%")
+    valor_regex = re.compile(r"R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2}|[0-9]+(?:[.,][0-9]{1,2})?)")
 
     for match_rotulo in rotulo.finditer(texto):
-        trecho = texto[match_rotulo.start():min(len(texto), match_rotulo.end() + 45)]
+        trecho = texto[match_rotulo.start():min(len(texto), match_rotulo.end() + 55)]
         match_percentual = percentual_regex.search(trecho)
-        if not match_percentual:
-            continue
-        percentual = _normalizar_percentual(match_percentual.group(1))
-        if percentual > 0:
-            return percentual, None
+        if match_percentual:
+            percentual = _normalizar_percentual(match_percentual.group(1))
+            if percentual > 0:
+                return percentual, None
+        match_valor = valor_regex.search(trecho)
+        if match_valor:
+            valor = _normalizar_valor_monetario(match_valor.group(1))
+            if valor and valor > 0:
+                return Decimal("0.00"), valor
 
     for match_percentual in percentual_regex.finditer(texto):
         trecho = texto[max(0, match_percentual.start() - 35):min(len(texto), match_percentual.end() + 35)]
@@ -439,6 +444,13 @@ def _extrair_comissao_texto(texto):
             percentual = _normalizar_percentual(match_percentual.group(1))
             if percentual > 0:
                 return percentual, None
+
+    for match_valor in valor_regex.finditer(texto):
+        trecho = texto[max(0, match_valor.start() - 35):min(len(texto), match_valor.end() + 35)]
+        if rotulo.search(trecho):
+            valor = _normalizar_valor_monetario(match_valor.group(1))
+            if valor and valor > 0:
+                return Decimal("0.00"), valor
 
     return Decimal("0.00"), None
 
@@ -484,7 +496,7 @@ def _capturar_comissao(driver, preco_atual=None):
     preco_num = _normalizar_valor_monetario(preco_atual)
 
     for texto in textos:
-        percentual, _ = _extrair_comissao_texto(texto)
+        percentual, valor_direto = _extrair_comissao_texto(texto)
         if percentual > 0:
             valor = Decimal("0.00")
             if preco_num and preco_num > 0:
@@ -492,6 +504,14 @@ def _capturar_comissao(driver, preco_atual=None):
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 )
             return percentual, valor
+        if valor_direto and valor_direto > 0:
+            if preco_num and preco_num > 0:
+                inferred = (valor_direto * Decimal("100") / preco_num).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                if Decimal("0.00") < inferred <= MAX_COMISSAO_PERCENTUAL:
+                    return inferred, valor_direto
+            return Decimal("0.00"), valor_direto
 
     return Decimal("0.00"), Decimal("0.00")
 
