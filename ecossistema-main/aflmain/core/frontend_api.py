@@ -5,6 +5,8 @@ negócio já existentes (cadastro, ranking de produtos, templates de categoria).
 """
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -13,6 +15,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .desktop_api import (
@@ -382,4 +385,115 @@ def frontend_catalog_sync(request):
     return JsonResponse({
         "message": "Catálogo reavaliado. Novos produtos chegam pela Coleta Geral.",
         "synced_count": total,
+    })
+
+
+def _to_json_value(value):
+    if is_dataclass(value) and not isinstance(value, type):
+        return _to_json_value(asdict(value))
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: _to_json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_json_value(v) for v in value]
+    return value
+
+
+@desktop_auth_required
+def frontend_metrics(request):
+    """Retorna snapshot de métricas, termômetro financeiro e resumo do panorama."""
+    if request.method != "GET":
+        return _error("Use GET.", 405)
+
+    from .panorama import build_panorama_context, dashboard_filter_options
+
+    user = request.desktop_user
+    profile = PerfilUsuario.objects.filter(owner=user).first() or PerfilUsuario(owner=user)
+
+    params = {}
+    today = timezone.localdate()
+    range_preset = (request.GET.get("range") or "").strip().lower()
+    if range_preset == "today":
+        params["start_date"] = today.isoformat()
+        params["end_date"] = today.isoformat()
+    elif range_preset == "yesterday":
+        yesterday = (today - timedelta(days=1)).isoformat()
+        params["start_date"] = yesterday
+        params["end_date"] = yesterday
+    elif range_preset == "7d":
+        params["start_date"] = (today - timedelta(days=6)).isoformat()
+        params["end_date"] = today.isoformat()
+    elif range_preset == "18d":
+        params["start_date"] = (today - timedelta(days=17)).isoformat()
+        params["end_date"] = today.isoformat()
+    elif range_preset == "month":
+        params["start_date"] = today.replace(day=1).isoformat()
+        params["end_date"] = today.isoformat()
+    elif range_preset == "all" or request.GET.get("all_time") == "1":
+        params["all_time"] = "1"
+    else:
+        for key in ("start_date", "end_date", "platform", "niche", "all_time"):
+            if key in request.GET:
+                params[key] = request.GET.get(key)
+
+    if "platform" in request.GET and "platform" not in params:
+        params["platform"] = request.GET.get("platform")
+    if "niche" in request.GET and "niche" not in params:
+        params["niche"] = request.GET.get("niche")
+
+    panorama = build_panorama_context(user, params, profile)
+    snapshot = panorama["metrics_snapshot"]
+    return JsonResponse({
+        "sucesso": True,
+        "period": _to_json_value({
+            **panorama["dashboard_filters"],
+            "label": panorama["dashboard_period_label"],
+        }),
+        "summary": {
+            "products": panorama["products"],
+            "links": panorama["links"],
+            "ofertas": panorama["ofertas"],
+            "enviadas": panorama["enviadas"],
+        },
+        "metrics": _to_json_value(snapshot["metrics"]),
+        "domains": _to_json_value(snapshot["domains"]),
+        "financial_thermometer": _to_json_value(panorama["financial_thermometer"]),
+        "best_profitable_product": _to_json_value(panorama["best_profitable_product"]),
+        "sales_clicks": _to_json_value(panorama["sales_clicks"]),
+        "filter_options": dashboard_filter_options(user),
+    })
+
+
+@desktop_auth_required
+def frontend_integrations(request):
+    """Lista conexões de marketplace do usuário (sem expor credenciais)."""
+    if request.method != "GET":
+        return _error("Use GET.", 405)
+
+    from integrations.models import MarketplaceConnection
+    from integrations.services.providers import provider_capabilities
+
+    rows = MarketplaceConnection.objects.filter(user=request.desktop_user).order_by(
+        "provider", "-is_active", "-created_at"
+    )
+    connections = [
+        {
+            "id": conn.pk,
+            "provider": conn.provider,
+            "account_label": conn.account_label,
+            "status": conn.status,
+            "is_active": conn.is_active,
+            "last_validated_at": conn.last_validated_at.isoformat() if conn.last_validated_at else None,
+            "last_synced_at": conn.last_sync_at.isoformat() if conn.last_sync_at else None,
+            "created_at": conn.created_at.isoformat() if conn.created_at else None,
+        }
+        for conn in rows
+    ]
+    return JsonResponse({
+        "sucesso": True,
+        "capabilities": provider_capabilities(),
+        "connections": connections,
     })

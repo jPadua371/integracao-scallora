@@ -1,6 +1,6 @@
 # Integração visual do frontend Scallora
 
-Esta versão aplica a linguagem visual do frontend React anexado às telas Django já existentes. A integração mantém o Django Templates como camada de apresentação e não introduz uma segunda aplicação React em produção.
+Esta versão aplica a linguagem visual do frontend React às telas Django existentes. O ecossistema atual conta com a aplicação React/Vite (`ecossistema-feat-dashboard-screen-2/`, que consome `/api/desktop/*`) e mantém o Django Templates para os painéis avançados, OAuth e compatibilidade operacional (veja também `docs/API_FRONT_REACT.md`).
 
 ## Telas adaptadas
 
@@ -63,7 +63,7 @@ A tela `/avancado/` inclui um catálogo RF013 responsivo. O componente `core/_me
 
 A rota `/produtos-quentes/` mantém compatibilidade, mas o menu e a tela usam o nome **Produtos**. A interface possui contexto do perfil, filtros de categoria/marketplace, recomendações com score e justificativa, e catálogo paginado. As cards exibem valores reais do objeto `Produto`; descrição, preço, imagem, comissão e vendas são condicionais à fonte. `vendas_count=NULL` aparece como “Sem dado de vendas”; zero explícito aparece como 0. Comissão potencial não é lucro.
 
-A lista de recomendações usa somente produtos próprios sem link afiliado preenchido. Link `REVISAR` continua visível no catálogo, mas excluído da recomendação. A ação Amazon usa POST com CSRF para a view oficial existente; para outros marketplaces, a mensagem direciona para o portal/manual. A página não cria links nem vendas simuladas.
+A lista de recomendações (`issue11-v4`) trabalha exclusivamente com produtos do próprio usuário (com ou sem link de afiliado, exibindo o link para compartilhamento). A ação Amazon usa POST com CSRF para a view oficial existente; para outros marketplaces, a mensagem direciona para o portal/manual. A página não cria links nem vendas simuladas.
 
 
 ### Preferência de tema — Issue 12

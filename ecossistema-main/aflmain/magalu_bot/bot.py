@@ -1,9 +1,13 @@
+import os
+import platform
+import shutil
 import time
 import random
 import subprocess
 import urllib.request
 import re
 import threading
+from pathlib import Path
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -61,8 +65,39 @@ gerenciador_estado_atual = None
 # CONFIGURAÇÃO DO CHROME
 # =========================================================
 
-chrome_path = (
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+def localizar_chrome():
+    """CHROME_PATH tem prioridade; senão procura no local padrão do SO."""
+    definido = os.environ.get("CHROME_PATH")
+    if definido and Path(definido).exists():
+        return definido
+    sistema = platform.system()
+    candidatos = []
+    if sistema == "Windows":
+        for base in (
+            os.environ.get("PROGRAMFILES"),
+            os.environ.get("PROGRAMFILES(X86)"),
+            os.environ.get("LOCALAPPDATA"),
+        ):
+            if base:
+                candidatos.append(Path(base) / "Google" / "Chrome" / "Application" / "chrome.exe")
+    elif sistema == "Darwin":
+        candidatos.append(Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
+        candidatos.append(Path.home() / "Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    else:
+        for nome in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
+            achado = shutil.which(nome)
+            if achado:
+                candidatos.append(Path(achado))
+    for caminho in candidatos:
+        if caminho.exists():
+            return str(caminho)
+    return None
+
+
+chrome_path = localizar_chrome()
+CHROME_USER_DATA_DIR = os.environ.get(
+    "CHROME_USER_DATA_DIR",
+    r"C:\ChromeDebug" if platform.system() == "Windows" else str(Path.home() / ".scallora-chrome-debug"),
 )
 
 chrome = None
@@ -112,13 +147,17 @@ def iniciar_chrome_se_necessario():
     print("[INFO] Porta 9222 não está disponível.")
     print("[INFO] Iniciando Chrome em modo debug...")
 
+    if not chrome_path:
+        print("[ERRO] Chrome não encontrado. Instale o Google Chrome ou defina CHROME_PATH com o caminho do executável.")
+        raise FileNotFoundError("Google Chrome não encontrado no sistema.")
+
     try:
 
         chrome = subprocess.Popen(
             [
                 chrome_path,
                 "--remote-debugging-port=9222",
-                r"--user-data-dir=C:\ChromeDebug",
+                f"--user-data-dir={CHROME_USER_DATA_DIR}",
             ]
         )
 

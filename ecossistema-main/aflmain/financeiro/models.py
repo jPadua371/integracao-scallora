@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator
@@ -52,7 +53,7 @@ class Expense(models.Model):
     ]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     description = models.CharField(max_length=180)
-    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(0.01)])
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     date = models.DateField(default=timezone.localdate)
     category = models.CharField(max_length=20, choices=CATEGORIES, default="outros")
     marketplace = models.ForeignKey(Marketplace, null=True, blank=True, on_delete=models.PROTECT)
@@ -122,7 +123,7 @@ class RecurringExpense(models.Model):
     FREQUENCIES = [("monthly", "Mensal"), ("weekly", "Semanal"), ("yearly", "Anual")]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     description = models.CharField(max_length=180)
-    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(0.01)])
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     category = models.CharField(max_length=20, choices=Expense.CATEGORIES, default="assinaturas")
     frequency = models.CharField(max_length=10, choices=FREQUENCIES, default="monthly")
     next_date = models.DateField()

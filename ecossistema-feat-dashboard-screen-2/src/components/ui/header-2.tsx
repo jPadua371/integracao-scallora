@@ -41,7 +41,7 @@ export function Header() {
       <nav className="flex h-14 w-full items-center justify-between px-4 md:h-12">
         <a href="#top" className="flex items-center gap-2">
           <div className="grid size-8 place-content-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-600">
-            <svg width="16" height="auto" viewBox="0 0 50 39" fill="none" className="fill-white">
+            <svg width="16" height="16" viewBox="0 0 50 39" fill="none" className="fill-white">
               <path d="M16.4992 2H37.5808L22.0816 24.9729H1L16.4992 2Z" />
               <path d="M17.4224 27.102L11.4192 36H33.5008L49 13.0271H32.7024L23.2064 27.102H17.4224Z" />
             </svg>

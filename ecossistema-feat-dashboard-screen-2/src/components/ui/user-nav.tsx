@@ -1,6 +1,7 @@
 "use client";
 
 import { useNavigate } from "react-router-dom";
+import { logout } from "@/services/authApi";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -78,8 +79,11 @@ export function UserNav() {
 
         <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800" />
 
-        <DropdownMenuItem 
-          onClick={() => navigate("/")}
+        <DropdownMenuItem
+          onClick={() => {
+            logout();
+            navigate("/login");
+          }}
           className="p-2 text-sm font-medium text-red-600 dark:text-red-400 cursor-pointer gap-2 focus:bg-red-50 dark:focus:bg-red-950/30"
         >
           <LogOut size={16} />

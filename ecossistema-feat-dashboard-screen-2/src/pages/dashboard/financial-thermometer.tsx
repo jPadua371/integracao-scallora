@@ -17,6 +17,7 @@ import {
   CalendarCheck2,
   Lightbulb,
 } from "lucide-react";
+import type { BackendThermometer } from "../../services/metricsApi";
 
 export type HealthLevel = "critical" | "warning" | "healthy" | "excellent";
 
@@ -31,6 +32,7 @@ export interface FinancialFactorInput {
 interface FinancialThermometerProps {
   score?: number;
   factors?: FinancialFactorInput[];
+  backendThermometer?: BackendThermometer | null;
   isDark?: boolean;
   setIsDark?: (value: boolean) => void;
 }
@@ -416,19 +418,88 @@ const FactorRow = ({ factor }: { factor: FinancialFactorInput }) => {
   );
 };
 
+const formatBRL = (val?: number | null) =>
+  typeof val === "number" && Number.isFinite(val)
+    ? `R$ ${val.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "—";
+
 export default function FinancialThermometer({
-  score = 76,
-  factors = DEFAULT_FACTORS,
+  score,
+  factors,
+  backendThermometer,
 }: FinancialThermometerProps) {
-  const clampedScore = Math.max(0, Math.min(100, score));
+  const hasBackend = backendThermometer !== undefined && backendThermometer !== null;
+  const backendAvailable = hasBackend && backendThermometer.status === "available";
+
+  const derivedScore = useMemo(() => {
+    if (typeof score === "number") return score;
+    if (!hasBackend) return 0;
+    if (!backendAvailable) return 0;
+    if (backendThermometer.tone === "green") return 88;
+    if (backendThermometer.tone === "yellow") return 55;
+    return 22;
+  }, [score, hasBackend, backendAvailable, backendThermometer]);
+
+  const clampedScore = Math.max(0, Math.min(100, derivedScore));
   const level = computeHealthLevel(clampedScore);
   const config = LEVEL_CONFIG[level];
   const LevelIcon = config.icon;
 
-  const operationalInsight = useMemo(
-    () => generateOperationalInsight(factors),
-    [factors]
-  );
+  const badgeText = hasBackend
+    ? backendAvailable
+      ? backendThermometer.label || config.label
+      : "Sem dados"
+    : config.label;
+
+  const summaryText = hasBackend
+    ? backendThermometer.reason || config.summary
+    : config.summary;
+
+  const activeFactors: FinancialFactorInput[] = useMemo(() => {
+    if (factors) return factors;
+    if (hasBackend && !backendAvailable) return [];
+    if (backendAvailable) {
+      const pctReturn = Math.round(backendThermometer.value_percent ?? 0);
+      const pctCost = Math.round(backendThermometer.cost_percent ?? 0);
+      const pctGoal = backendThermometer.goal_configured
+        ? Math.round(backendThermometer.goal_percent ?? 0)
+        : 0;
+      return [
+        {
+          id: "clicks",
+          label: `Retorno (${formatBRL(backendThermometer.returned)})`,
+          value: pctReturn,
+          hint: "Comissões aprovadas no ROI Manager no mês.",
+        },
+        {
+          id: "conversion",
+          label: `Custo (${formatBRL(backendThermometer.cost)})`,
+          value: pctCost,
+          hint: "Despesas registradas no ROI Manager no mês.",
+        },
+        {
+          id: "consistency",
+          label: backendThermometer.goal_configured
+            ? `Meta (${formatBRL(backendThermometer.goal)})`
+            : "Meta mensal (não configurada)",
+          value: pctGoal,
+          hint: "Meta mensal de retorno configurada no perfil.",
+        },
+      ];
+    }
+    return DEFAULT_FACTORS;
+  }, [factors, hasBackend, backendAvailable, backendThermometer]);
+
+  const operationalInsight = useMemo(() => {
+    if (hasBackend && !backendAvailable) {
+      return backendThermometer.reason || "Registre comissões aprovadas e despesas no ROI Manager para ativar o termômetro.";
+    }
+    if (backendAvailable) {
+      const profit = backendThermometer.profit ?? 0;
+      return `Resultado operacional no período: ${formatBRL(profit)}. ${backendThermometer.reason ?? ""}`.trim();
+    }
+    return generateOperationalInsight(activeFactors);
+  }, [hasBackend, backendAvailable, backendThermometer, activeFactors]);
 
   return (
     <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-6 shadow-xs h-full flex flex-col justify-between">
@@ -442,15 +513,19 @@ export default function FinancialThermometer({
             </h3>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Índice de saúde da operação
+            ROI Manager · saúde da operação
           </p>
         </div>
 
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium shrink-0 ${config.badgeBg} ${config.badgeText} ${config.badgeBorder}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium shrink-0 ${
+            hasBackend && !backendAvailable
+              ? "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700"
+              : `${config.badgeBg} ${config.badgeText} ${config.badgeBorder}`
+          }`}
         >
           <LevelIcon className="h-3 w-3 shrink-0" />
-          <span>{config.label}</span>
+          <span>{badgeText}</span>
         </span>
       </div>
 
@@ -475,16 +550,18 @@ export default function FinancialThermometer({
         </div>
 
         <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2.5 leading-relaxed max-w-[320px]">
-          {config.summary}
+          {summaryText}
         </p>
       </div>
 
       {/* Indicadores Financeiros */}
-      <div className="space-y-3.5 pt-4 border-t border-gray-100 dark:border-gray-800/90">
-        {factors.map((factor) => (
-          <FactorRow key={factor.id} factor={factor} />
-        ))}
-      </div>
+      {activeFactors.length > 0 && (
+        <div className="space-y-3.5 pt-4 border-t border-gray-100 dark:border-gray-800/90">
+          {activeFactors.map((factor) => (
+            <FactorRow key={factor.id} factor={factor} />
+          ))}
+        </div>
+      )}
 
       {/* Insight da Operação */}
       <div className="mt-5 p-3.5 rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 flex items-start gap-2.5">

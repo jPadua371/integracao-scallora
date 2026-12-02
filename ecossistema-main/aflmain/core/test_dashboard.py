@@ -90,11 +90,11 @@ class PanoramaDashboardTests(TestCase):
 
         other = User.objects.create_user(username="other-panorama", password="StrongPass123!")
         Produto.objects.create(owner=self.user, marketplace="Magalu", categoria="Eletrônicos", url_produto="https://example.com/a")
-        Produto.objects.create(owner=other, marketplace="Shopee", categoria="Moda", url_produto="https://example.com/b")
+        Produto.objects.create(owner=other, marketplace="Plataforma Exclusiva Outra Conta", categoria="Moda", url_produto="https://example.com/b")
         options = dashboard_filter_options(self.user)
         self.assertIn("Magalu", options["platforms"])
         self.assertIn("Eletrônicos", options["niches"])
-        self.assertNotIn("Shopee", options["platforms"])
+        self.assertNotIn("Plataforma Exclusiva Outra Conta", options["platforms"])
         self.assertNotIn("Moda", options["niches"])
 
     def test_all_history_disables_cpa_last_30_days_default(self):

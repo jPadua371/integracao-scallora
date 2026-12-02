@@ -182,6 +182,29 @@
         <div class="col-6 col-xl-4"><div class="metric"><div class="metric-label">Resultado operacional (ROI){% include "core/_metric_help.html" with help_title="ROI Manager — resultado operacional" help_text="Comissões aprovadas menos despesas registradas no ROI Manager. Não é lucro líquido global." %}</div><div class="metric-value">{% if metrics_snapshot.metrics.net_profit_roi.status == "available" %}R$ {{ metrics_snapshot.metrics.net_profit_roi.value|floatformat:2 }}{% else %}—{% endif %}</div><div class="overview-note">Comissões aprovadas menos despesas no ROI Manager; não é lucro líquido global.</div></div></div>
       </div>
 
+      <section class="last-card p-4 mb-4" id="financialThermometer" aria-labelledby="financialThermometerTitle">
+        <div class="page-eyebrow mb-1">ROI MANAGER · {{ dashboard_period_label }}</div>
+        <h2 class="h5 mb-1" id="financialThermometerTitle">Termômetro financeiro{% include "core/_metric_help.html" with help_title="Termômetro financeiro" help_text="Compara, no mesmo mês, comissões aprovadas com despesas do ROI Manager e com a meta mensal de retorno do perfil. Vermelho: retorno abaixo do custo; verde: meta alcançada; amarelo: demais resultados positivos ou capital recuperado." %}</h2>
+        {% with thermo=financial_thermometer %}
+        {% if thermo.status == "available" %}
+          {% if thermo.tone == "red" %}{% firstof "danger" as tone_class %}{% elif thermo.tone == "green" %}{% firstof "success" as tone_class %}{% else %}{% firstof "warning" as tone_class %}{% endif %}
+          <p class="mb-3"><span class="badge rounded-pill text-bg-{{ tone_class }}"><i class="bi bi-circle-fill me-1"></i>{{ thermo.label }}</span></p>
+          <div class="progress mb-3" role="progressbar" aria-valuenow="{{ thermo.value_percent|stringformat:'.0f' }}" aria-valuemin="0" aria-valuemax="100" style="height:14px">
+            <div class="progress-bar bg-{{ tone_class }}" style="width: {{ thermo.value_percent|stringformat:'.2f' }}%"></div>
+          </div>
+          <div class="row g-3">
+            <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label">Retorno (comissões aprovadas)</div><div class="metric-value">R$ {{ thermo.returned|floatformat:2 }}</div></div></div>
+            <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label">Custo (despesas ROI)</div><div class="metric-value">R$ {{ thermo.cost|floatformat:2 }}</div></div></div>
+            <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label">Resultado</div><div class="metric-value text-{{ tone_class }}">R$ {{ thermo.profit|floatformat:2 }}</div></div></div>
+            <div class="col-6 col-xl-3"><div class="metric"><div class="metric-label">Meta mensal de retorno</div><div class="metric-value">{% if thermo.goal_configured %}R$ {{ thermo.goal|floatformat:2 }}{% else %}—{% endif %}</div></div></div>
+          </div>
+          <p class="text-secondary small mt-3 mb-0">{{ thermo.reason }}</p>
+        {% else %}
+          <p class="text-secondary small mb-0">{{ thermo.reason|default:"Sem dados suficientes para o termômetro." }}</p>
+        {% endif %}
+        {% endwith %}
+      </section>
+
       <section class="last-card p-4 mb-4" id="paidTrafficSummary">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
           <div>

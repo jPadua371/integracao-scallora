@@ -55,9 +55,10 @@ def dashboard_metrics(user, *, marketplace=None, product=None, campaign=None, ch
         )
         acquisitions = acquisitions.filter(product__category__iexact=niche)
         commissions = commissions.filter(Q(product__category__iexact=niche) | Q(product__isnull=True, acquisition__product__category__iexact=niche))
-    # O período LTV seleciona a coorte pela data de aquisição; comissões
-    # consideradas pertencem somente a essas aquisições e ao mesmo intervalo.
-    commissions = commissions.filter(acquisition_id__in=acquisitions.values("id"))
+    # Sem período, approved_total mantém todas as comissões aprovadas
+    # da conta, inclusive sem atribuição (Bíblia do LTV).
+    if start_date or end_date:
+        commissions = commissions.filter(acquisition_id__in=acquisitions.values("id"))
     approved = commissions.filter(status="approved")
     pending = commissions.filter(status="pending")
     acquisition_count = acquisitions.count()

@@ -15,11 +15,11 @@
 
 A UI pode calcular comissão potencial usando `comissao_valor` informado ou `preco_atual × comissao_porcentagem / 100`, se houver base. O rótulo é **comissão potencial por venda**; não equivale a lucro, comissão paga ou retorno esperado. `lucro_estimado` legado não passa a ser fonte de recomendação.
 
-## Motor `issue11-v1`
+## Motor `issue11-v4`
 
 O score é uma ordenação heurística sobre os produtos cadastrados pelo usuário. Considera nicho/categoria, plataformas preferidas, metas de investimento e retorno, categoria e marketplace dos produtos afiliados ativos, comissão potencial, desconto observado, histórico de preços e atualização recente. Cada item armazena explicação textual. O cache é invalidado por mudanças do perfil, catálogo, histórico de preços, links e status de afiliação. O cálculo usa subqueries para buscar os dois preços históricos mais recentes sem consulta por produto.
 
-Produtos com qualquer link afiliado não vazio são excluídos da lista recomendada mesmo quando `status=REVISAR`. Produtos de outros usuários nunca são considerados. O portfólio usado como contexto contém apenas afiliados `OK` com URL preenchida.
+Produtos com link de afiliado continuam elegíveis; o link é exibido para compartilhamento (inclusive na tela Em Alta do frontend React). Produtos de outros usuários nunca participam do cálculo. O portfólio usado como contexto contém apenas afiliados `OK` com URL preenchida.
 
 O algoritmo não consulta popularidade externa, tendências dos marketplaces, vendas dos concorrentes ou conversão por visitante. Os pesos são heurísticos e precisam validação de produto (`DEC-06`). Ver `docs/PRODUTOS_RF017_RF019.md`.
 

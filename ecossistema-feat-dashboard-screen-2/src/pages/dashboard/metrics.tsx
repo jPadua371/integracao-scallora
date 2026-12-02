@@ -27,10 +27,9 @@ import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import {
   STANDARD_METRICS,
-  type MetricsDataPoint,
-  type MetricsInput,
   type StandardMetricId,
 } from "../../lib/metricsFormulas";
+import { fetchDashboardMetrics, type BackendMetricsResponse } from "../../services/metricsApi";
 import {
   DEFAULT_CUSTOM_SECTION,
   loadCustomSectionConfig,
@@ -59,42 +58,20 @@ const DATE_RANGE_OPTIONS: Array<{ value: DateRangePreset; label: string }> = [
   { value: "month", label: "Este mês" },
 ];
 
-const RANGE_MULTIPLIERS: Record<DateRangePreset, number> = {
-  today: 0.08,
-  yesterday: 0.075,
-  "7d": 0.52,
-  "18d": 1.0,
-  month: 1.65,
+const BACKEND_METRIC_KEYS: Record<StandardMetricId, string> = {
+  roi: "roi",
+  taxaCheckout: "checkout_rate",
+  taxaConversao: "visitor_conversion_rate",
+  valorInvestido: "invested",
+  produtosVendidos: "products_sold",
+  lucroLiquido: "net_profit_roi",
+  faturamentoBruto: "gross_revenue",
+  linksAtivos: "active_affiliate_links",
+  cpc: "cpc",
+  cpa: "cpa",
+  cliquesTotais: "total_clicks",
+  taxaReembolso: "refund_rate",
 };
-
-const MOCK_METRICS_INPUT: MetricsInput = {
-  valorInvestido: 4850.0,
-  faturamentoBruto: 18420.5,
-  produtosVendidos: 312,
-  linksAtivos: 48,
-  cliquesTotais: 14680,
-  checkouts: 1190,
-  visitantes: 11240,
-  conversoes: 298,
-  reembolsos: 14,
-};
-
-const DAILY_PROFILES = [
-  { inv: 0.78, fat: 0.65, prod: 0.66, links: 0.85, clk: 0.72, chk: 0.68, vis: 0.74, conv: 0.64, reemb: 1.15 },
-  { inv: 0.82, fat: 0.71, prod: 0.72, links: 0.88, clk: 0.77, chk: 0.73, vis: 0.79, conv: 0.71, reemb: 1.05 },
-  { inv: 0.76, fat: 0.69, prod: 0.70, links: 0.88, clk: 0.74, chk: 0.72, vis: 0.75, conv: 0.70, reemb: 0.90 },
-  { inv: 0.88, fat: 0.82, prod: 0.81, links: 0.90, clk: 0.85, chk: 0.83, vis: 0.84, conv: 0.82, reemb: 1.10 },
-  { inv: 0.92, fat: 0.89, prod: 0.88, links: 0.92, clk: 0.90, chk: 0.89, vis: 0.89, conv: 0.88, reemb: 0.95 },
-  { inv: 0.85, fat: 0.79, prod: 0.80, links: 0.92, clk: 0.82, chk: 0.80, vis: 0.83, conv: 0.78, reemb: 1.20 },
-  { inv: 0.94, fat: 0.92, prod: 0.91, links: 0.94, clk: 0.93, chk: 0.91, vis: 0.91, conv: 0.92, reemb: 0.85 },
-  { inv: 0.96, fat: 0.96, prod: 0.95, links: 0.96, clk: 0.97, chk: 0.96, vis: 0.95, conv: 0.95, reemb: 0.90 },
-  { inv: 0.90, fat: 0.88, prod: 0.89, links: 0.96, clk: 0.91, chk: 0.90, vis: 0.90, conv: 0.89, reemb: 1.00 },
-  { inv: 1.02, fat: 1.05, prod: 1.04, links: 0.98, clk: 1.03, chk: 1.04, vis: 1.01, conv: 1.05, reemb: 0.88 },
-  { inv: 1.05, fat: 1.11, prod: 1.09, links: 0.98, clk: 1.07, chk: 1.09, vis: 1.06, conv: 1.10, reemb: 0.82 },
-  { inv: 0.98, fat: 1.02, prod: 1.01, links: 1.00, clk: 1.01, chk: 1.02, vis: 1.00, conv: 1.02, reemb: 0.92 },
-  { inv: 1.08, fat: 1.16, prod: 1.15, links: 1.00, clk: 1.12, chk: 1.14, vis: 1.10, conv: 1.15, reemb: 0.80 },
-  { inv: 1.10, fat: 1.21, prod: 1.20, links: 1.00, clk: 1.16, chk: 1.19, vis: 1.14, conv: 1.20, reemb: 0.78 },
-] as const;
 
 // Mesmas variantes de animação do Dashboard
 const containerVars: Variants = {
@@ -166,93 +143,6 @@ const AnimatedCounter = ({
     </span>
   );
 };
-
-export function getMetricsInput(preset: DateRangePreset = "18d"): MetricsInput {
-  const m = RANGE_MULTIPLIERS[preset];
-  return {
-    valorInvestido: +(MOCK_METRICS_INPUT.valorInvestido * m).toFixed(2),
-    faturamentoBruto: +(MOCK_METRICS_INPUT.faturamentoBruto * m).toFixed(2),
-    produtosVendidos: Math.max(1, Math.round(MOCK_METRICS_INPUT.produtosVendidos * m)),
-    linksAtivos: MOCK_METRICS_INPUT.linksAtivos,
-    cliquesTotais: Math.max(1, Math.round(MOCK_METRICS_INPUT.cliquesTotais * m)),
-    checkouts: Math.max(1, Math.round(MOCK_METRICS_INPUT.checkouts * m)),
-    visitantes: Math.max(1, Math.round(MOCK_METRICS_INPUT.visitantes * m)),
-    conversoes: Math.max(1, Math.round(MOCK_METRICS_INPUT.conversoes * m)),
-    reembolsos: Math.max(0, Math.round(MOCK_METRICS_INPUT.reembolsos * m)),
-  };
-}
-
-export function getMetricsTimeSeries(preset: DateRangePreset, now: Date): MetricsDataPoint[] {
-  const base = getMetricsInput(preset);
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  const formatDayShort = (d: Date) => d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
-  const formatDayFull = (d: Date) =>
-    d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
-
-  const buildPointInput = (slotCount: number, index: number): MetricsInput => {
-    const profile =
-      DAILY_PROFILES[
-        (DAILY_PROFILES.length - 1 - (index % DAILY_PROFILES.length) + DAILY_PROFILES.length) %
-          DAILY_PROFILES.length
-      ];
-    const divisor = Math.max(1, slotCount);
-    return {
-      valorInvestido: +((base.valorInvestido / divisor) * profile.inv).toFixed(2),
-      faturamentoBruto: +((base.faturamentoBruto / divisor) * profile.fat).toFixed(2),
-      produtosVendidos: Math.max(1, Math.round((base.produtosVendidos / divisor) * profile.prod)),
-      linksAtivos: Math.max(1, Math.round(base.linksAtivos * profile.links)),
-      cliquesTotais: Math.max(1, Math.round((base.cliquesTotais / divisor) * profile.clk)),
-      checkouts: Math.max(1, Math.round((base.checkouts / divisor) * profile.chk)),
-      visitantes: Math.max(1, Math.round((base.visitantes / divisor) * profile.vis)),
-      conversoes: Math.max(1, Math.round((base.conversoes / divisor) * profile.conv)),
-      reembolsos: Math.max(0, Math.round((base.reembolsos / divisor) * profile.reemb)),
-    };
-  };
-
-  if (preset === "today") {
-    const currentHour = now.getHours();
-    const step = currentHour >= 12 ? 2 : 1;
-    const hours: number[] = [];
-    for (let h = 0; h <= currentHour; h += step) hours.push(h);
-    return hours.map((h, idx) => {
-      const label = `${pad2(h)}:00`;
-      return {
-        dateLabel: label,
-        fullDate: `Hoje, ${formatDayShort(now)} · ${label}`,
-        input: buildPointInput(hours.length, idx),
-      };
-    });
-  }
-
-  if (preset === "yesterday") {
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    const hours = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
-    return hours.map((h, idx) => {
-      const label = `${pad2(h)}:00`;
-      return {
-        dateLabel: label,
-        fullDate: `Ontem, ${formatDayShort(yesterday)} · ${label}`,
-        input: buildPointInput(hours.length, idx),
-      };
-    });
-  }
-
-  const totalDays = preset === "7d" ? 7 : preset === "18d" ? 18 : Math.max(1, now.getDate());
-  const points: MetricsDataPoint[] = [];
-
-  for (let i = totalDays - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    points.push({
-      dateLabel: i === 0 ? "Hoje" : formatDayShort(d),
-      fullDate: i === 0 ? `Hoje (${formatDayFull(d)})` : formatDayFull(d),
-      input: buildPointInput(totalDays, i),
-    });
-  }
-
-  return points;
-}
 
 const STANDARD_METRIC_META: Record<
   StandardMetricId,
@@ -346,13 +236,17 @@ const AnimatedSummaryGrid = memo(
             </div>
             <div className="my-3">
               <div className="text-2xl font-bold text-gray-900 dark:text-gray-100 leading-tight">
-                <AnimatedCounter
-                  value={item.rawValue}
-                  prefix={prefix}
-                  suffix={suffix}
-                  decimals={decimals}
-                  animateOnMount={isFirstEntrance}
-                />
+                {item.rawValue === null ? (
+                  <span>—</span>
+                ) : (
+                  <AnimatedCounter
+                    value={item.rawValue}
+                    prefix={prefix}
+                    suffix={suffix}
+                    decimals={decimals}
+                    animateOnMount={isFirstEntrance}
+                  />
+                )}
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 truncate">
                 {item.shortDescription}
@@ -383,17 +277,23 @@ export function Metrics({ isDark }: MetricsProps) {
     }
   });
 
-  const [period, setPeriod] = useState<DateRangePreset>("today");
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [period, setPeriod] = useState<DateRangePreset>("month");
+  const [backendData, setBackendData] = useState<BackendMetricsResponse | null>(null);
   const [layoutMode, setLayoutMode] = useState<MetricsLayoutMode>("charts-2col");
 
   const handlePeriodChange = useCallback((next: DateRangePreset) => {
     setPeriod(next);
-    setNow(new Date());
   }, []);
 
-  const metricsInput = useMemo(() => getMetricsInput(period), [period]);
-  const timeSeries = useMemo(() => getMetricsTimeSeries(period, now), [period, now]);
+  useEffect(() => {
+    let active = true;
+    fetchDashboardMetrics(period).then((res) => {
+      if (active) setBackendData(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [period]);
 
   const [customSections, setCustomSections] = useState<StoredCustomSection[]>(() =>
     loadCustomSectionsList()
@@ -404,14 +304,35 @@ export function Metrics({ isDark }: MetricsProps) {
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
 
   const allDisplayItems = useMemo<MetricDisplayItem[]>(() => {
+    const cpaDaily = Array.isArray(backendData?.domains?.cpa?.daily)
+      ? (backendData!.domains.cpa.daily as Array<Record<string, any>>)
+      : [];
+
     return STANDARD_METRICS.map((def) => {
-      const rawValue = def.compute(metricsInput);
+      const backendKey = BACKEND_METRIC_KEYS[def.id];
+      const backendItem = backendData?.metrics?.[backendKey];
+      const rawValue =
+        backendItem?.status === "available" && typeof backendItem.value === "number"
+          ? backendItem.value
+          : null;
       const meta = STANDARD_METRIC_META[def.id];
-      const series: MetricChartPoint[] = timeSeries.map((pt) => ({
-        dateLabel: pt.dateLabel,
-        fullDate: pt.fullDate,
-        value: def.compute(pt.input),
-      }));
+
+      const series: MetricChartPoint[] =
+        def.id === "cliquesTotais" && cpaDaily.length > 0
+          ? cpaDaily.map((d) => ({
+              dateLabel: String(d.date ?? ""),
+              fullDate: String(d.date ?? ""),
+              value: typeof d.clicks === "number" ? d.clicks : null,
+            }))
+          : def.id === "valorInvestido" && cpaDaily.length > 0
+          ? cpaDaily.map((d) => ({
+              dateLabel: String(d.date ?? ""),
+              fullDate: String(d.date ?? ""),
+              value: typeof d.spend === "number" ? Number(d.spend) : null,
+            }))
+          : rawValue !== null
+          ? [{ dateLabel: backendData?.period?.label || "Período", fullDate: backendData?.period?.label || "Período", value: rawValue }]
+          : [];
 
       const counterProps =
         def.format === "currency"
@@ -423,18 +344,21 @@ export function Metrics({ isDark }: MetricsProps) {
       return {
         id: def.id,
         title: def.title,
-        formattedValue: (
-          <AnimatedCounter
-            value={rawValue}
-            prefix={counterProps.prefix}
-            suffix={counterProps.suffix}
-            decimals={counterProps.decimals}
-            animateOnMount={isFirstEntrance}
-          />
-        ) as unknown as string,
+        formattedValue:
+          rawValue === null
+            ? "—"
+            : ((
+                <AnimatedCounter
+                  value={rawValue}
+                  prefix={counterProps.prefix}
+                  suffix={counterProps.suffix}
+                  decimals={counterProps.decimals}
+                  animateOnMount={isFirstEntrance}
+                />
+              ) as unknown as string),
         rawValue,
-        shortDescription: def.shortDescription,
-        formulaLabel: def.formulaLabel,
+        shortDescription: backendItem?.limitation || backendItem?.explanation || def.shortDescription,
+        formulaLabel: backendItem?.formula || def.formulaLabel,
         format: def.format,
         chartColor: def.chartColor,
         series,
@@ -443,7 +367,7 @@ export function Metrics({ isDark }: MetricsProps) {
         semanticColor: def.semanticColor,
       };
     });
-  }, [metricsInput, timeSeries, isFirstEntrance]);
+  }, [backendData, isFirstEntrance]);
 
   const itemsById = useMemo(() => {
     const map = new Map<StandardMetricId, MetricDisplayItem>();

@@ -14,6 +14,7 @@ from pathlib import Path
 from decouple import config
 import dj_database_url
 import os
+import sys
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -29,6 +30,13 @@ if not SECRET_KEY.strip():
 CORS_ALLOWED_ORIGINS = [o.strip() for o in config('CORS_ALLOWED_ORIGINS', default='').split(',') if o.strip()]
 ALLOWED_HOSTS = [host.strip() for host in config('ALLOWED_HOSTS', default='127.0.0.1,localhost').split(',') if host.strip()]
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in config('CSRF_TRUSTED_ORIGINS', default='').split(',') if origin.strip()]
+for _vercel_var in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL'):
+    _vercel_host = os.environ.get(_vercel_var, '').strip()
+    if _vercel_host:
+        if _vercel_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_vercel_host)
+        if f'https://{_vercel_host}' not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(f'https://{_vercel_host}')
 CREDENTIAL_ENCRYPTION_KEY = config('CREDENTIAL_ENCRYPTION_KEY', default='')
 DESKTOP_API_SIGNING_KEY = config('DESKTOP_API_SIGNING_KEY', default='')
 DESKTOP_API_TOKEN_MAX_AGE = config('DESKTOP_API_TOKEN_MAX_AGE', default=2592000, cast=int)
@@ -131,7 +139,7 @@ if CHANNEL_REDIS_URL:
         }
     }
 else:
-    if not DEBUG:
+    if not DEBUG and not config('CHANNEL_LAYER_ALLOW_INMEMORY', default=False, cast=bool):
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured('CHANNEL_REDIS_URL é obrigatório em produção para WebSocket distribuído.')
     CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
@@ -142,8 +150,23 @@ else:
 
 _database_url = config('DATABASE_URL', default='').strip()
 if not _database_url:
+    _database_url = config('POSTGRES_URL', default='').strip()
+if _database_url.startswith(('postgres://', 'postgresql://')):
+    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+    _parts = urlsplit(_database_url)
+    _allowed = {'sslmode', 'sslrootcert', 'connect_timeout', 'application_name', 'options', 'target_session_attrs'}
+    _query = urlencode([(k, v) for k, v in parse_qsl(_parts.query) if k in _allowed])
+    _database_url = urlunsplit(_parts._replace(query=_query))
+if not _database_url:
     _database_url = f"sqlite:///{os.path.join(BASE_DIR, 'db.sqlite3')}"
-DATABASES = {'default': dj_database_url.parse(_database_url, conn_max_age=600)}
+DATABASES = {'default': dj_database_url.parse(
+    _database_url,
+    conn_max_age=config('DB_CONN_MAX_AGE', default=600, cast=int),
+    conn_health_checks=True,
+)}
+if config('DATABASE_POOLER_TRANSACTION_MODE', default=False, cast=bool):
+    DATABASES['default'].setdefault('OPTIONS', {})['prepare_threshold'] = None
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 
 # Password validation
@@ -178,7 +201,7 @@ AUTH_PASSWORD_VALIDATORS.append({
 
 # Uploads de fotos de perfil.
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
 
 # Relatórios PDF ficam fora de MEDIA_ROOT e não recebem URL pública.
 REPORTS_PRIVATE_ROOT = Path(config('REPORTS_PRIVATE_ROOT', default=str(BASE_DIR / 'private_reports'))).resolve()
@@ -202,7 +225,17 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+_RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if _RUNNING_TESTS
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        )
+    },
+}
 
 
 

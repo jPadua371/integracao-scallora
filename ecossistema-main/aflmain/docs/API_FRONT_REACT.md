@@ -12,8 +12,11 @@ Todas as rotas usam o mesmo token Bearer de `POST /api/desktop/login/` e ficam e
 | `/api/desktop/catalog/<id>/` | PATCH / DELETE | Editar/remover produto. |
 | `/api/desktop/catalog/stats/` | GET | Indicadores do catálogo. |
 | `/api/desktop/catalog/sync/` | POST | Reavalia o catálogo (novos produtos vêm pela Coleta Geral). |
+| `/api/desktop/metrics/` | GET | Snapshot RF013, domínios CPA/ROI/LTV, termômetro financeiro e série vendas×cliques (`?range=today\|yesterday\|7d\|18d\|month\|all`). |
+| `/api/desktop/integrations/` | GET | Lista conexões de marketplace do usuário (sem expor segredos) e capacidades por provedor. |
 
 Notas:
+- A interface principal web é o front React/Vite (`ecossistema-feat-dashboard-screen-2/`), servido em conjunto com o backend Django (que mantém as rotas `/admin/`, `/integracoes/`, `/trafego-pago/`, `/ltv/`, `/cpa/`, `/roi/`, `/relatorios/` e templates legados para operações avançadas e OAuth).
 - `status` do catálogo é `active` (tem link de afiliado) ou `pending_link`; `inactive`/`out_of_stock` ainda não existem no modelo.
-- `salesCount30d` reflete `Produto.vendas_count` (acumulado informado pela fonte), não uma janela de 30 dias.
+- `salesCount30d` é um campo legado de compatibilidade que reflete `Produto.vendas_count` (acumulado informado pela fonte), não uma janela de 30 dias.
 - Produção em outra origem: defina `CORS_ALLOWED_ORIGINS` no Django e `VITE_DJANGO_URL` no front. Em dev, o Vite faz proxy de `/api`.

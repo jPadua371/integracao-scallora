@@ -21,7 +21,7 @@ A view `core.views.produtos_quentes_view` mantém a rota reversa `produtos_quent
 
 O requisito RFXXX diz “lucro com venda”, mas a fonte atual só possui campos de comissão potencial e `lucro_estimado` sem pipeline de escrita confiável. A tela não assume que esses campos sejam lucro observado. RFXXX continua pendente de identificação oficial (`DEC-01`).
 
-## 3. Algoritmo `issue11-v1`
+## 3. Algoritmo `issue11-v4`
 
 O score é determinístico, explicável, limitado a 100 e calculado sobre produtos já registrados pelo próprio usuário. Pesos atuais (proposta técnica, não valores aprovados pela planilha):
 
@@ -44,9 +44,9 @@ Pontos são somados e o resultado é limitado a 100. A meta mensal é apenas esc
 
 Produtos do próprio usuário com `Afiliado.status=OK` e link não vazio contribuem com categorias/marketplaces ao contexto. Isso aproxima recomendações da composição do portfólio, mas não considera lucro histórico, conversão ou qualidade porque tais indicadores não têm vínculo confiável ao produto.
 
-### 3.2 Exclusão
+### 3.2 Elegibilidade e isolamento
 
-Qualquer produto com URL em `Afiliado.link_afiliado` não vazia é excluído das recomendações mesmo que o estado esteja `REVISAR`; o link e o produto continuam visíveis no catálogo. Produtos sem owner ou de outro usuário nunca participam do cálculo daquele perfil.
+Produtos com link de afiliado continuam elegíveis; o link é exibido para compartilhamento. Produtos sem owner ou de outro usuário nunca participam do cálculo daquele perfil.
 
 ### 3.3 Cache
 

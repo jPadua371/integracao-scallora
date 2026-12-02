@@ -6,6 +6,8 @@ import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES, CAPABILITY_LABELS, CAPAB
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
+import { fetchIntegrations } from "../../services/metricsApi";
+import { djangoRequest } from "../../services/djangoClient";
 
 import magaluLogo from "../../assets/marketplace/magalulogo.svg";
 import mercadoLivreLogo from "../../assets/marketplace/mercadolivrelogo.png";
@@ -37,6 +39,16 @@ const INITIAL_PLATFORMS: Platform[] = MOCK_PLATFORMS.map((p) => {
   }
   return p.status === "developing" ? { ...p, status: "disconnected" } : p;
 });
+
+const PROVIDER_TO_PLATFORM_ID: Record<string, string> = {
+  amazon: "amazon",
+  magalu: "magalu",
+  mercado_livre: "mercadolivre",
+  shopee: "shopee",
+};
+
+const DJANGO_INTEGRATIONS_URL = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/integracoes/configuracoes/`;
+const DJANGO_INTEGRATIONS_DASHBOARD_URL = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/integracoes/`;
 
 const containerVars: Variants = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, ease: "easeOut" } } };
 const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
@@ -108,6 +120,43 @@ function IntegrationsTab() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetchIntegrations().then((data) => {
+      if (!active || !data) return;
+      const byPlatform = new Map<string, (typeof data.connections)[number]>();
+      for (const conn of data.connections) {
+        const pid = PROVIDER_TO_PLATFORM_ID[conn.provider] || conn.provider;
+        if (!byPlatform.has(pid) || conn.status === "connected") {
+          byPlatform.set(pid, conn);
+        }
+      }
+      setPlatforms((prev) =>
+        prev.map((p) => {
+          const conn = byPlatform.get(p.id);
+          if (!conn) return p;
+          const mappedStatus: IntegrationStatus =
+            conn.status === "connected"
+              ? "connected"
+              : conn.status === "pending"
+              ? "pending"
+              : conn.status === "error" || conn.status === "reauth_required"
+              ? "error"
+              : "disconnected";
+          return {
+            ...p,
+            status: mappedStatus,
+            connectedAt: conn.last_validated_at || conn.created_at || undefined,
+            lastSyncAt: conn.last_synced_at || undefined,
+          };
+        })
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filtered = useMemo(() => filterPlatforms(platforms, filters), [platforms, filters]);
   const kpis = useMemo(() => computeIntegrationKpis(platforms), [platforms]);
 
@@ -117,27 +166,31 @@ function IntegrationsTab() {
   const clearFilters = () => setFilters(emptyPlatformFilters);
   const showToast = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600); };
 
-  const connectPlatform = (id: string) => {
-    setPlatforms((prev) => prev.map((p) => p.id === id ? { ...p, status: "connected", connectedAt: new Date().toISOString(), lastSyncAt: new Date().toISOString() } : p));
-    setModalPlatform((prev) => prev && prev.id === id ? { ...prev, status: "connected", connectedAt: new Date().toISOString(), lastSyncAt: new Date().toISOString() } : prev);
-    showToast("Conexão simulada com sucesso.");
+  const openIntegrationsConfig = () => {
+    window.open(DJANGO_INTEGRATIONS_URL, "_blank", "noopener,noreferrer");
   };
-  const disconnectPlatform = (id: string) => {
-    setPlatforms((prev) => prev.map((p) => p.id === id ? { ...p, status: "disconnected", connectedAt: undefined, lastSyncAt: undefined } : p));
+  const openIntegrationsDashboard = () => {
+    window.open(DJANGO_INTEGRATIONS_DASHBOARD_URL, "_blank", "noopener,noreferrer");
+  };
+  const connectPlatform = (_id: string) => {
+    openIntegrationsConfig();
+    showToast("Abrindo configuração de APIs externas.");
+  };
+  const disconnectPlatform = (_id: string) => {
+    openIntegrationsConfig();
     setModalPlatform(null);
-    showToast("Integração desconectada.");
+    showToast("Gerencie ou remova a conexão em APIs externas.");
   };
-  const syncPlatform = (id: string) => {
-    setPlatforms((prev) => prev.map((p) => p.id === id ? { ...p, lastSyncAt: new Date().toISOString() } : p));
-    setModalPlatform((prev) => prev && prev.id === id ? { ...prev, lastSyncAt: new Date().toISOString() } : prev);
-    showToast("Sincronização simulada.");
+  const syncPlatform = (_id: string) => {
+    openIntegrationsDashboard();
+    showToast("Abrindo Central de Integrações para sincronização.");
   };
 
   return (
     <>
       <motion.div variants={containerVars} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <KpiCard icon={Plug} tone="blue" label="Plataformas no catálogo" value={kpis.total.toString()} hint="Total de plataformas disponíveis" />
-        <KpiCard icon={CheckCircle2} tone="green" label="Integrações conectadas" value={kpis.connected.toString()} hint="Conexões simuladas ativas" />
+        <KpiCard icon={CheckCircle2} tone="green" label="Integrações conectadas" value={kpis.connected.toString()} hint="Conexões ativas na conta" />
         <KpiCard icon={Clock} tone="amber" label="Aguardando configuração" value={kpis.pending.toString()} hint="Pendentes ou em desenvolvimento" />
         <KpiCard icon={RefreshCw} tone="slate" label="Última sincronização" value={kpis.lastSync ? formatRelative(kpis.lastSync) : "—"} hint={kpis.lastSync ? formatDateTime(kpis.lastSync) : "Sem dados"} />
       </motion.div>
@@ -390,9 +443,27 @@ function KpiCard({ icon: Icon, tone, label, value, hint }: { icon: React.Compone
 }
 
 function AccountTab() {
-  const [prefs, setPrefs] = useState<AccountPreferences>({ displayName: "Afiliado Demo", email: "demo@scallora.app" });
+  const [prefs, setPrefs] = useState<AccountPreferences>({ displayName: "", email: "" });
   const [toast, setToast] = useState<string | null>(null);
-  const save = () => { setToast("Alterações salvas localmente."); window.setTimeout(() => setToast(null), 2400); };
+  useEffect(() => {
+    let active = true;
+    djangoRequest<{ usuario?: { nome?: string; username?: string } }>("/api/desktop/me/").then((res) => {
+      if (!active || !res.ok || !res.data?.usuario) return;
+      setPrefs({
+        displayName: res.data.usuario.nome || res.data.usuario.username || "",
+        email: res.data.usuario.username || "",
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const save = () => {
+    const profileUrl = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/perfil/`;
+    window.open(profileUrl, "_blank", "noopener,noreferrer");
+    setToast("Edite seu perfil completo na página de conta.");
+    window.setTimeout(() => setToast(null), 2400);
+  };
   return (
     <div className="max-w-2xl">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">

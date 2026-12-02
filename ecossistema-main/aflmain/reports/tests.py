@@ -117,9 +117,12 @@ class ReportAccessTests(TestCase):
     def test_owner_can_download_report(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("reports:download", args=[self.report.pk]))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertIn("private, no-store", response["Cache-Control"])
+        try:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/pdf")
+            self.assertIn("private, no-store", response["Cache-Control"])
+        finally:
+            response.close()
 
     def test_other_user_cannot_download_report(self):
         self.client.force_login(self.other)

@@ -53,7 +53,7 @@ class AdvancedToolsIntegrationTests(TestCase):
         self.assertEqual(cpa_page.context["data"]["totals"], service_data["totals"])
         self.assertEqual(home.context["cpa_metrics"]["daily"], [])
         self.assertEqual(home.context["cpa_metrics"]["campaigns"], [])
-        self.assertIsNone(home.context["cpa_metrics"]["record_count"])
+        self.assertEqual(home.context["cpa_metrics"]["record_count"], 1)
         self.assertEqual(home.context["cpa_active_campaigns_count"], 1)
 
     def test_home_and_roi_dashboard_share_same_metrics_service(self):

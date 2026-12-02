@@ -95,3 +95,45 @@ class DesktopApiTests(TestCase):
     def test_unauthenticated_data_request_is_rejected(self):
         response = self.client.get("/api/desktop/dashboard/")
         self.assertEqual(response.status_code, 401)
+
+    def test_frontend_metrics_returns_user_scoped_snapshot_and_thermometer(self):
+        from decimal import Decimal
+        from django.utils import timezone
+        from financeiro.models import Commission, Expense, Marketplace
+
+        market = Marketplace.objects.create(user=self.user, name="Magalu")
+        today = timezone.localdate()
+        Commission.objects.create(
+            user=self.user, marketplace=market, amount=Decimal("300.00"),
+            sale_value=Decimal("1000.00"), order_id="api-metric-1",
+            commission_date=today, status="approved",
+        )
+        Expense.objects.create(user=self.user, description="Anuncio", amount=Decimal("100.00"), date=today)
+
+        other_market = Marketplace.objects.create(user=self.other, name="Amazon")
+        Commission.objects.create(
+            user=self.other, marketplace=other_market, amount=Decimal("999.00"),
+            order_id="other-api-metric", commission_date=today, status="approved",
+        )
+
+        self._auth(self._token())
+        response = self.client.get("/api/desktop/metrics/?range=month")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["sucesso"])
+        self.assertEqual(payload["metrics"]["net_profit_roi"]["status"], "available")
+        self.assertEqual(payload["metrics"]["net_profit_roi"]["value"], 200.0)
+        self.assertEqual(payload["financial_thermometer"]["status"], "available")
+        self.assertEqual(payload["financial_thermometer"]["returned"], 300.0)
+        self.assertEqual(payload["financial_thermometer"]["cost"], 100.0)
+
+    def test_frontend_integrations_lists_only_owned_connections(self):
+        from integrations.models import MarketplaceConnection
+
+        MarketplaceConnection.objects.create(user=self.user, provider="amazon", status="connected", account_label="Minha Amazon")
+        MarketplaceConnection.objects.create(user=self.other, provider="magalu", status="connected", account_label="Alheia Magalu")
+        self._auth(self._token())
+        response = self.client.get("/api/desktop/integrations/")
+        self.assertEqual(response.status_code, 200)
+        labels = [item["account_label"] for item in response.json()["connections"]]
+        self.assertEqual(labels, ["Minha Amazon"])

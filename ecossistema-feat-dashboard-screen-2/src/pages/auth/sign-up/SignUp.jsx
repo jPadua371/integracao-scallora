@@ -16,7 +16,7 @@ import { styled } from "@mui/material/styles";
 
 import AppTheme from "@/shared-theme/AppTheme";
 import ColorModeSelect from "@/shared-theme/ColorModeSelect";
-import { GoogleIcon, SitemarkIcon } from "./components/CustomIcons";
+import { GoogleIcon, ScalloraIcon } from "./components/CustomIcons";
 import { register } from "@/services/authApi";
 
 const Card = styled(MuiCard)(({ theme }) => ({
@@ -134,7 +134,7 @@ export default function SignUp(props) {
       <ColorModeSelect sx={{ position: "fixed", top: "1rem", right: "1rem" }} />
       <SignUpContainer direction="column" justifycontent="space-between">
         <Card variant="outlined">
-          <SitemarkIcon />
+          <ScalloraIcon />
           <Typography
             component="h1"
             variant="h4"

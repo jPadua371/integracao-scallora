@@ -7,8 +7,8 @@ import { NotificationPopover } from "../ui/notification-popover";
 import { UserNav } from "../ui/user-nav";
 import { AnimatedThemeToggler } from "../ui/animated-theme-toggler";
 import FinancialThermometer from "../../pages/dashboard/financial-thermometer";
-import iphone15ProImg from "../../assets/imagens/iPhone-15-Pro.png";
 import scalloraLogoImg from "../../assets/imagens/scallora-logo-removebg-preview.png";
+import { fetchDashboardMetrics, type BackendMetricsResponse } from "../../services/metricsApi";
 
 type ViewportMode = "mobile" | "tablet" | "desktop";
 const getViewportMode = (width: number): ViewportMode => { if (width < 768) return "mobile"; if (width < 1024) return "tablet"; return "desktop"; };
@@ -28,18 +28,17 @@ export const AnimatedCounter = ({ value, duration = 1.2, decimals = 0, prefix = 
 
 interface InteractiveTourStep { targetId: string; badge: string; title: string; description: string; tip: string; ctaLabel?: string; ctaPath?: string; }
 const INTERACTIVE_TOUR_STEPS: InteractiveTourStep[] = [
-  { targetId: "tour-settings", badge: "1 de 4 • Primeiro Passo", title: "Conecte seus Marketplaces", description: "Antes de iniciar suas coletas e divulgações, acesse Configurações para conectar suas contas da Amazon, Mercado Livre, Shopee, Magalu e TikTok Shop.", tip: "Clique no botão abaixo para ir direto à aba de Integrações.", ctaLabel: "Ir para Configurações", ctaPath: "/settings" },
-  { targetId: "tour-navigation", badge: "2 de 4 • Navegação", title: "Seu Menu de Ferramentas", description: "Aqui você acessa todas as áreas do Scallora: Métricas, Central de Divulgação, Catálogo de Produtos, Produtos Em Alta, Coleta Geral, Análises e Remarketing.", tip: "No desktop, você pode recolher o menu clicando em 'Ocultar' no rodapé." },
-  { targetId: "tour-stats-grid", badge: "3 de 4 • Métricas Interativas", title: "Indicadores Clicáveis", description: "Estes cards mostram seu lucro líquido, links ativos, o melhor produto em retorno e produtos coletados. Clique em qualquer card para abrir seu gráfico detalhado!", tip: "Experimente clicar em 'Lucro Líquido' após concluir o tour." },
-  { targetId: "tour-roi-thermometer", badge: "4 de 4 • Saúde Financeira", title: "Links por Categoria e Termômetro", description: "Acompanhe o desempenho dos seus links por categoria e a temperatura financeira da sua operação em tempo real.", tip: "Precisa de ajuda depois? Clique em 'Ajuda e suporte' no menu a qualquer hora." },
+  { targetId: "tour-settings", badge: "1 de 4 • Primeiro Passo", title: "Conecte seus Marketplaces", description: "Antes de iniciar suas coletas e divulgações, acesse Configurações para conectar suas contas da Amazon, Mercado Livre, Shopee e Magalu.", tip: "Clique no botão abaixo para ir direto à aba de Integrações.", ctaLabel: "Ir para Configurações", ctaPath: "/settings" },
+  { targetId: "tour-navigation", badge: "2 de 4 • Navegação", title: "Seu Menu de Ferramentas", description: "Aqui você acessa todas as áreas do Scallora: Métricas, Central de Divulgação, Catálogo de Produtos, Produtos Em Alta, Coleta Geral e Análises.", tip: "No desktop, você pode recolher o menu clicando em 'Ocultar' no rodapé." },
+  { targetId: "tour-stats-grid", badge: "3 de 4 • Métricas Interativas", title: "Indicadores Clicáveis", description: "Estes cards mostram seu resultado operacional, links ativos, o melhor produto em retorno e produtos coletados. Clique em qualquer card para abrir seu gráfico detalhado!", tip: "Experimente clicar em 'Resultado (ROI)' após concluir o tour." },
+  { targetId: "tour-roi-thermometer", badge: "4 de 4 • Saúde Financeira", title: "Vendas × Cliques e Termômetro", description: "Acompanhe vendas identificadas vs. cliques registrados e a temperatura financeira da sua operação.", tip: "Precisa de ajuda depois? Clique em 'Ajuda e suporte' no menu a qualquer hora." },
 ];
 
 interface HelpGuideStep { title: string; subtitle: string; description: string; highlights: string[]; icon: LucideIcon; accentColor: string; }
 const HELP_GUIDE_STEPS: HelpGuideStep[] = [
-  { title: "Conecte seus Marketplaces", subtitle: "Guia Rápido • 1 de 4", description: "Comece acessando Configurações > Integrações para vincular suas contas de afiliado nos principais marketplaces.", highlights: ["Conecte Amazon, Mercado Livre, Shopee, Magazine Luiza e TikTok Shop", "Gerencie o status de sincronização de cada plataforma em um só lugar", "Mantenha seus links de afiliado sempre ativos e prontos para coleta"], icon: Plug, accentColor: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50" },
-  { title: "Configure sua Coleta Geral", subtitle: "Guia Rápido • 2 de 4", description: "Na aba Coleta Geral, você escolhe o marketplace de origem e define quais categorias deseja minerar automaticamente.", highlights: ["Selecione plataformas como Amazon, Mercado Livre, Shopee e Magalu", "Crie categorias personalizadas com palavras-chave específicas", "Ative o modo Loop para coletas contínuas sem intervenção manual"], icon: Store, accentColor: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50" },
-  { title: "Recupere Vendas no Remarketing", subtitle: "Guia Rápido • 3 de 4", description: "Nem todo clique vira compra imediata. Acompanhe os visitantes que clicaram nos seus links e não finalizaram o pedido.", highlights: ["Filtre oportunidades por produto, link de afiliado ou período", "Adicione observações internas e altere o status de acompanhamento", "Monitore sua taxa de recuperação e receita recuperada"], icon: RefreshCw, accentColor: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50" },
-  { title: "Analise e Exporte Resultados", subtitle: "Guia Rápido • 4 de 4", description: "Use as abas Métricas e Análises para acompanhar indicadores financeiros detalhados, criar fórmulas próprias e comparar o desempenho entre plataformas.", highlights: ["Acompanhe ROI, CPA, CPC, lucro líquido e crie métricas personalizadas na aba Métricas", "Compare Amazon, Mercado Livre, Shopee e Magalu lado a lado em Análises", "Exporte relatórios completos em Excel (.xlsx) com um clique"], icon: BarChart3, accentColor: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50" },
+  { title: "Conecte seus Marketplaces", subtitle: "Guia Rápido • 1 de 3", description: "Comece acessando Configurações > Integrações para vincular suas contas de afiliado nos principais marketplaces.", highlights: ["Conecte Amazon, Mercado Livre, Shopee e Magazine Luiza", "Gerencie o status de sincronização de cada plataforma em um só lugar", "Mantenha seus links de afiliado sempre ativos e prontos para coleta"], icon: Plug, accentColor: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50" },
+  { title: "Configure sua Coleta Geral", subtitle: "Guia Rápido • 2 de 3", description: "Na aba Coleta Geral, você escolhe o marketplace de origem e define quais categorias deseja minerar automaticamente.", highlights: ["Selecione plataformas como Amazon, Mercado Livre, Shopee e Magalu", "Crie categorias personalizadas com palavras-chave específicas", "Ative o modo Loop para coletas contínuas sem intervenção manual"], icon: Store, accentColor: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50" },
+  { title: "Analise e Exporte Resultados", subtitle: "Guia Rápido • 3 de 3", description: "Use as abas Métricas e Análises para acompanhar indicadores financeiros detalhados, criar fórmulas próprias e comparar o desempenho entre plataformas.", highlights: ["Acompanhe ROI, CPA, CPC, lucro operacional e crie métricas personalizadas na aba Métricas", "Compare Amazon, Mercado Livre, Shopee e Magalu lado a lado em Análises", "Exporte relatórios completos em Excel (.xlsx) com um clique"], icon: BarChart3, accentColor: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/50" },
 ];
 
 interface OptionProps { Icon: LucideIcon; title: string; selected: string; setSelected: Dispatch<SetStateAction<string>>; open: boolean; notifs?: number; path?: string; onClick?: () => void; onNavigateCallback?: () => void; tourId?: string; }
@@ -66,9 +65,9 @@ interface ExampleContentProps {
   metricsOverride?: Partial<Record<DateRangePreset, DashboardMetricsData>>;
 }
 
-const MAIN_NAV_ITEMS = [{ Icon: Home, title: "Dashboard", path: "/dashboardv2" }, { Icon: Gauge, title: "Métricas", path: "/metrics" }, { Icon: Megaphone, title: "Central de Divulgação", path: "/divulgacao" }, { Icon: ShoppingCart, title: "Produtos", path: "/products" }, { Icon: Flame, title: "Produtos Em Alta", path: "/hot-products" }, { Icon: Radar, title: "Coleta geral", path: "/coleta-geral" }, { Icon: BarChart3, title: "Análises", path: "/analytics" }, { Icon: Target, title: "Remarketing", path: "/remarketing" }];
+const MAIN_NAV_ITEMS = [{ Icon: Home, title: "Dashboard", path: "/dashboardv2" }, { Icon: Gauge, title: "Métricas", path: "/metrics" }, { Icon: Megaphone, title: "Central de Divulgação", path: "/divulgacao" }, { Icon: ShoppingCart, title: "Produtos", path: "/products" }, { Icon: Flame, title: "Produtos Em Alta", path: "/hot-products" }, { Icon: Radar, title: "Coleta geral", path: "/coleta-geral" }, { Icon: BarChart3, title: "Análises", path: "/analytics" }];
 const MOBILE_PRIMARY_NAV = [{ Icon: Home, title: "Início", path: "/dashboardv2" }, { Icon: Megaphone, title: "Divulgar", path: "/divulgacao" }, { Icon: ShoppingCart, title: "Produtos", path: "/products" }, { Icon: Flame, title: "Em Alta", path: "/hot-products" }];
-const MOBILE_EXTRA_NAV = [{ Icon: Gauge, title: "Métricas", path: "/metrics" }, { Icon: Radar, title: "Coleta geral", path: "/coleta-geral" }, { Icon: BarChart3, title: "Análises", path: "/analytics" }, { Icon: Target, title: "Remarketing", path: "/remarketing" }, { Icon: Settings, title: "Configurações", path: "/settings" }, { Icon: HelpCircle, title: "Ajuda e suporte", path: undefined, action: "help" as const }];
+const MOBILE_EXTRA_NAV = [{ Icon: Gauge, title: "Métricas", path: "/metrics" }, { Icon: Radar, title: "Coleta geral", path: "/coleta-geral" }, { Icon: BarChart3, title: "Análises", path: "/analytics" }, { Icon: Settings, title: "Configurações", path: "/settings" }, { Icon: HelpCircle, title: "Ajuda e suporte", path: undefined, action: "help" as const }];
 const containerVars: Variants = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, ease: "easeOut" } } };
 const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
 
@@ -129,7 +128,10 @@ export const DashboardShell = ({ children, isDark, userId = "default_user" }: Da
   const currentHelp = HELP_GUIDE_STEPS[helpStepIndex];
   const HelpIcon = currentHelp.icon;
   const helpProgress = ((helpStepIndex + 1) / HELP_GUIDE_STEPS.length) * 100;
-  const supportWhatsappUrl = `https://wa.me/5519999999999?text=${encodeURIComponent("Olá! Preciso de ajuda com a plataforma Scallora.")}`;
+  const supportWhatsappNumber = ((import.meta as any).env?.VITE_SUPPORT_WHATSAPP as string | undefined)?.replace(/\D/g, "") ?? "";
+  const supportWhatsappUrl = supportWhatsappNumber
+    ? `https://wa.me/${supportWhatsappNumber}?text=${encodeURIComponent("Olá! Preciso de ajuda com a plataforma Scallora.")}`
+    : "";
 
   return (
     <HelpAndTourContext.Provider value={{ openHelpModal, startInteractiveTour }}>
@@ -199,11 +201,13 @@ export const DashboardShell = ({ children, isDark, userId = "default_user" }: Da
                   <div className="mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 shrink-0"><MessageCircle className="h-5 w-5" /></div>
-                      <div><p className="text-xs font-semibold text-gray-900 dark:text-gray-100">Suporte via WhatsApp</p><p className="text-[11px] text-gray-500 dark:text-gray-400">+55 (19) 99999-9999 • Seg a Sex, 9h às 18h</p></div>
+                      <div><p className="text-xs font-semibold text-gray-900 dark:text-gray-100">Suporte Scallora</p><p className="text-[11px] text-gray-500 dark:text-gray-400">{supportWhatsappNumber ? "Atendimento via WhatsApp • Seg a Sex, 9h às 18h" : "Consulte o guia rápido ou o tour na tela"}</p></div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button type="button" onClick={startInteractiveTour} className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-md border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"><Compass className="h-3.5 w-3.5 text-blue-500" /><span>Tour na tela</span></button>
-                      <a href={supportWhatsappUrl} target="_blank" rel="noopener noreferrer" className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs"><span>Chamar no WhatsApp</span><ExternalLink className="h-3.5 w-3.5" /></a>
+                      {supportWhatsappUrl && (
+                        <a href={supportWhatsappUrl} target="_blank" rel="noopener noreferrer" className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs"><span>Chamar no WhatsApp</span><ExternalLink className="h-3.5 w-3.5" /></a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -563,34 +567,51 @@ const DynamicChart = ({ type, dateRange, now, onClose }: { type: DynamicChartTyp
   );
 };
 
-const ClicksSalesCard = ({ dateRange, now }: { dateRange: DateRangePreset; now: Date }) => {
+const ClicksSalesCard = ({
+  dateRange,
+  now,
+  backendSalesClicks,
+}: {
+  dateRange: DateRangePreset;
+  now: Date;
+  backendSalesClicks?: BackendMetricsResponse["sales_clicks"] | null;
+}) => {
   const [category, setCategory] = useState<Category>("Todas");
 
   const { points, rangeLabel } = useMemo(() => {
-    const mult = categoryMultiplier[category];
-    const clicks = buildTimeSeries(dateRange, now, CLIQ_VENDAS_SERIES.cliques, mult, 0);
-    const sales = buildTimeSeries(dateRange, now, CLIQ_VENDAS_SERIES.vendas, mult, 0);
-
-    const merged = clicks.points.map((p, i) => ({
-      label: p.label,
-      fullDate: p.fullDate,
-      cliques: p.value,
-      vendas: sales.points[i]?.value ?? 0,
-    }));
-
-    return { points: merged, rangeLabel: clicks.rangeLabel };
-  }, [dateRange, now, category]);
+    if (backendSalesClicks && Array.isArray(backendSalesClicks.data) && backendSalesClicks.data.length > 1) {
+      const rows = backendSalesClicks.data.slice(1).map((row) => ({
+        label: String(row[0] ?? ""),
+        fullDate: String(row[0] ?? ""),
+        vendas: typeof row[1] === "number" ? row[1] : 0,
+        cliques: typeof row[2] === "number" ? row[2] : 0,
+      }));
+      return {
+        points: rows,
+        rangeLabel: PERIOD_SUBTITLES[dateRange],
+      };
+    }
+    return {
+      points: [] as Array<{ label: string; fullDate: string; cliques: number; vendas: number }>,
+      rangeLabel: PERIOD_SUBTITLES[dateRange],
+    };
+  }, [dateRange, now, category, backendSalesClicks]);
 
   return (
     <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm overflow-hidden h-full flex flex-col">
       <div className="px-6 pt-6 flex items-start justify-between gap-4 shrink-0">
         <div>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Cliques e Vendas</h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{rangeLabel} · {category}</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{rangeLabel}</p>
         </div>
         <CategoryFilter value={category} onChange={setCategory} />
       </div>
       <div className="px-2.5 py-6 flex-1 min-h-0">
+        {points.length === 0 ? (
+          <div className="h-full min-h-[288px] flex items-center justify-center text-xs text-gray-500 dark:text-gray-400 px-4 text-center">
+            {backendSalesClicks?.sales_reason || "Sem registros de cliques ou vendas identificadas no período."}
+          </div>
+        ) : (
         <div className="h-full w-full min-h-[288px] outline-none [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none [&_*]:outline-none" tabIndex={-1}>
           <ResponsiveContainer width="100%" height="100%" debounce={300}>
             <LineChart data={points} margin={{ top: 20, right: 20, left: 5, bottom: 20 }}>
@@ -607,6 +628,7 @@ const ClicksSalesCard = ({ dateRange, now }: { dateRange: DateRangePreset; now: 
             </LineChart>
           </ResponsiveContainer>
         </div>
+        )}
       </div>
     </div>
   );
@@ -634,38 +656,11 @@ const ProductThumbnail = ({ src, alt }: { src?: string; alt: string }) => {
   );
 };
 
-// TODO(backend): substituir este mock pelos dados reais vindos da API de métricas do dashboard (ex.: GET /api/dashboard/summary?range=...)
-const DEFAULT_METRICS_BY_RANGE: Record<DateRangePreset, DashboardMetricsData> = {
-  today: {
-    netProfit: { value: 1420, changeLabel: "+18% em relação a ontem no mesmo horário", hasTrend: true },
-    activeLinks: { value: 94, changeLabel: "+9% em relação a ontem", hasTrend: true },
-    bestProduct: { name: "iPhone 15 Pro", imageUrl: iphone15ProImg, estimatedCommission: 680, productId: "iphone-15-pro" },
-    collectedProducts: { value: 14, changeLabel: "+4 coletados hoje", hasTrend: true },
-  },
-  yesterday: {
-    netProfit: { value: 1890, changeLabel: "+6% em relação ao dia anterior", hasTrend: true },
-    activeLinks: { value: 112, changeLabel: "+4% em relação ao dia anterior", hasTrend: true },
-    bestProduct: { name: "MacBook Air M2", imageUrl: PRODUCT_SVGS.macbookAirM2, estimatedCommission: 840, productId: "macbook-air-m2" },
-    collectedProducts: { value: 19, changeLabel: "+2 em relação ao dia anterior", hasTrend: true },
-  },
-  "7d": {
-    netProfit: { value: 9840, changeLabel: "+14% em relação aos 7 dias anteriores", hasTrend: true },
-    activeLinks: { value: 618, changeLabel: "+8% em relação aos 7 dias anteriores", hasTrend: true },
-    bestProduct: { name: "iPhone 15 Pro", imageUrl: iphone15ProImg, estimatedCommission: 3920, productId: "iphone-15-pro" },
-    collectedProducts: { value: 52, changeLabel: "+9 novos nesta semana", hasTrend: true },
-  },
-  "18d": {
-    netProfit: { value: 15280, changeLabel: "+12% em relação ao período anterior", hasTrend: true },
-    activeLinks: { value: 1174, changeLabel: "+5% em relação ao período anterior", hasTrend: true },
-    bestProduct: { name: "AirPods Pro", imageUrl: PRODUCT_SVGS.airpodsPro, estimatedCommission: 5640, productId: "airpods-pro" },
-    collectedProducts: { value: 89, changeLabel: "+15 no período", hasTrend: true },
-  },
-  month: {
-    netProfit: { value: 24567, changeLabel: "+12% em relação ao mês passado", hasTrend: true },
-    activeLinks: { value: 1234, changeLabel: "+5% em relação ao mês passado", hasTrend: true },
-    bestProduct: { name: "iPhone 15 Pro", imageUrl: iphone15ProImg, estimatedCommission: 9480, productId: "iphone-15-pro" },
-    collectedProducts: { value: 134, changeLabel: "+21 neste mês", hasTrend: true },
-  },
+const EMPTY_DASHBOARD_METRICS: DashboardMetricsData = {
+  netProfit: { value: 0, changeLabel: "Sem dados no período", hasTrend: false },
+  activeLinks: { value: 0, changeLabel: "Links ativos cadastrados", hasTrend: false },
+  bestProduct: null,
+  collectedProducts: { value: 0, changeLabel: "Produtos coletados no período", hasTrend: false },
 };
 
 const formatBRL = (val: number) => `R$ ${val.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -710,8 +705,10 @@ const topProducts = [{ name: "iPhone 15 Pro", price: "1.299,00" }, { name: "MacB
 export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOverride }: ExampleContentProps) => {
   const navigate = useNavigate();
   const [selectedCard, setSelectedCard] = useState<DynamicChartType | null>(null);
-  const [dateRange, setDateRange] = useState<DateRangePreset>("today");
+  const [dateRange, setDateRange] = useState<DateRangePreset>("month");
   const [now, setNow] = useState<Date>(() => new Date());
+  const [backendData, setBackendData] = useState<BackendMetricsResponse | null>(null);
+  const [fetchingMetrics, setFetchingMetrics] = useState<boolean>(!metricsOverride);
 
   useEffect(() => {
     if (dateRange !== "today") return;
@@ -720,12 +717,67 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
     return () => window.clearInterval(interval);
   }, [dateRange]);
 
+  useEffect(() => {
+    if (metricsOverride) return;
+    let active = true;
+    setFetchingMetrics(true);
+    fetchDashboardMetrics(dateRange)
+      .then((res) => {
+        if (active) setBackendData(res);
+      })
+      .finally(() => {
+        if (active) setFetchingMetrics(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dateRange, metricsOverride]);
+
   const handleDateRangeChange = (next: DateRangePreset) => { setDateRange(next); setNow(new Date()); };
 
-  const currentMetrics = metricsOverride?.[dateRange] ?? DEFAULT_METRICS_BY_RANGE[dateRange];
+  const currentMetrics = useMemo<DashboardMetricsData>(() => {
+    if (metricsOverride?.[dateRange]) return metricsOverride[dateRange]!;
+    if (!backendData) return EMPTY_DASHBOARD_METRICS;
+
+    const roiMetric = backendData.metrics?.net_profit_roi;
+    const roiAvailable = roiMetric?.status === "available" && typeof roiMetric.value === "number";
+    const best = backendData.best_profitable_product;
+    const bestProd =
+      best?.status === "available" && best.product
+        ? {
+            name: best.product.name,
+            imageUrl: best.product.image_url || undefined,
+            estimatedCommission: Number(best.product.profit ?? best.product.commission_total ?? 0),
+            productId: String(best.product.id),
+          }
+        : null;
+
+    return {
+      netProfit: {
+        value: roiAvailable ? Number(roiMetric.value) : 0,
+        changeLabel: roiAvailable
+          ? "Comissões aprovadas menos despesas (ROI)"
+          : "Sem dados suficientes no período",
+        hasTrend: roiAvailable && Number(roiMetric.value) > 0,
+      },
+      activeLinks: {
+        value: Number(backendData.summary?.links ?? 0),
+        changeLabel: "Links afiliados com status OK",
+        hasTrend: Number(backendData.summary?.links ?? 0) > 0,
+      },
+      collectedProducts: {
+        value: Number(backendData.summary?.products ?? 0),
+        changeLabel: "Produtos cadastrados no período",
+        hasTrend: Number(backendData.summary?.products ?? 0) > 0,
+      },
+      bestProduct: bestProd,
+    };
+  }, [metricsOverride, dateRange, backendData]);
+
+  const effectiveLoading = isLoading || (fetchingMetrics && !backendData);
   const bestProduct = currentMetrics.bestProduct;
   const hasBestProduct = Boolean(bestProduct && bestProduct.estimatedCommission > 0);
-  const periodSubtitle = PERIOD_SUBTITLES[dateRange];
+  const periodSubtitle = backendData?.period?.label || PERIOD_SUBTITLES[dateRange];
 
   const standardCards = [
     {
@@ -795,7 +847,7 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
       </motion.div>
 
       <motion.div data-tour="tour-stats-grid" variants={containerVars} initial="hidden" animate="show" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {isLoading ? (
+        {effectiveLoading ? (
           Array.from({ length: 4 }).map((_, idx) => <StatCardSkeleton key={idx} />)
         ) : (
           <>
@@ -959,8 +1011,8 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
       {selectedCard && (<div className="mb-6"><DynamicChart type={selectedCard} dateRange={dateRange} now={now} onClose={() => setSelectedCard(null)} /></div>)}
 
       <motion.div data-tour="tour-roi-thermometer" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.4 }} className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-        <div className="lg:col-span-2"><ClicksSalesCard dateRange={dateRange} now={now} /></div>
-        <div className="lg:col-span-1"><FinancialThermometer isDark={isDark} setIsDark={setIsDark} /></div>
+        <div className="lg:col-span-2"><ClicksSalesCard dateRange={dateRange} now={now} backendSalesClicks={backendData?.sales_clicks} /></div>
+        <div className="lg:col-span-1"><FinancialThermometer isDark={isDark} setIsDark={setIsDark} backendThermometer={backendData?.financial_thermometer ?? null} /></div>
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

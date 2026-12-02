@@ -7,6 +7,7 @@ from django.urls import reverse
 from core.models import Afiliado, Execucao, PerfilUsuario, Produto, ProdutoQuente
 from integrations.services.amazon_catalog import extract_amazon_asin
 from core.recommendations import (
+    ALGORITHM_VERSION,
     estimate_commission_per_sale,
     score_personalized_product,
     atualizar_produtos_quentes,
@@ -83,7 +84,7 @@ class RecommendationServiceTests(TestCase):
         self.assertIn("categoria também aparece em produtos com afiliação ativa", reason)
         self.assertIn("marketplace também aparece no seu portfólio afiliado", reason)
 
-    def test_recommendations_exclude_valid_affiliate_links_and_other_users(self):
+    def test_recommendations_include_owned_products_and_exclude_other_users(self):
         self.product(url_produto="https://example.com/recommended")
         already_affiliated = self.product(url_produto="https://example.com/affiliated")
         Afiliado.objects.create(
@@ -106,10 +107,9 @@ class RecommendationServiceTests(TestCase):
         )
 
         self.assertTrue(atualizar_produtos_quentes(self.owner, forcar=True))
-        recommended_ids = list(ProdutoQuente.objects.filter(owner=self.owner).values_list("produto_id", flat=True))
-        self.assertEqual(recommended_ids, [Produto.objects.get(url_produto="https://example.com/recommended").pk])
-        self.assertNotIn(already_affiliated.pk, recommended_ids)
-        self.assertNotIn(link_pending.pk, recommended_ids)
+        recommended_ids = set(ProdutoQuente.objects.filter(owner=self.owner).values_list("produto_id", flat=True))
+        expected_ids = set(Produto.objects.filter(owner=self.owner).values_list("pk", flat=True))
+        self.assertEqual(recommended_ids, expected_ids)
         self.assertFalse(ProdutoQuente.objects.filter(produto__owner=self.other).exists())
 
     def test_profile_change_invalidates_recommendation_cache(self):
@@ -125,18 +125,21 @@ class RecommendationServiceTests(TestCase):
         self.assertTrue(refreshed)
         second = ProdutoQuente.objects.get(owner=self.owner, produto=product)
         self.assertNotEqual(second.assinatura_contexto, first_signature)
-        self.assertEqual(second.versao_algoritmo, "issue11-v1")
+        self.assertEqual(second.versao_algoritmo, ALGORITHM_VERSION)
 
-    def test_pending_affiliate_link_invalidates_cache_and_removes_product(self):
+    def test_pending_affiliate_link_invalidates_cache(self):
         product = self.product(url_produto="https://example.com/pending-cache")
         atualizar_produtos_quentes(self.owner, forcar=True)
-        self.assertTrue(ProdutoQuente.objects.filter(owner=self.owner, produto=product).exists())
+        first = ProdutoQuente.objects.get(owner=self.owner, produto=product)
+        first_signature = first.assinatura_contexto
         Afiliado.objects.create(
             produto=product, status="REVISAR", link_afiliado="https://affiliate.example/pending"
         )
         refreshed = atualizar_produtos_quentes(self.owner, forcar=False)
         self.assertTrue(refreshed)
-        self.assertFalse(ProdutoQuente.objects.filter(owner=self.owner, produto=product).exists())
+        second = ProdutoQuente.objects.get(owner=self.owner, produto=product)
+        self.assertNotEqual(second.assinatura_contexto, first_signature)
+        self.assertTrue(ProdutoQuente.objects.filter(owner=self.owner, produto=product).exists())
 
     def test_price_history_change_invalidates_cache(self):
         from core.models import HistoricoPreco

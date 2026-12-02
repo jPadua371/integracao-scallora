@@ -1,5 +1,6 @@
 from datetime import timedelta
 import json
+import secrets
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -462,8 +463,9 @@ class Issue12CredentialConfigurationTests(TestCase):
 
     @override_settings(CREDENTIAL_ENCRYPTION_KEY="issue12-test-master-key")
     @patch("integrations.views.amazon_get_items")
-    @patch("integrations.views.secrets.choice")
-    def test_amazon_affiliate_rotation_uses_each_selected_account_without_mixing(self, choice_mock, api_mock):
+    @patch("integrations.views.secrets", wraps=secrets)
+    def test_amazon_affiliate_rotation_uses_each_selected_account_without_mixing(self, secrets_mock, api_mock):
+        choice_mock = secrets_mock.choice
         first = MarketplaceConnection.objects.create(
             user=self.user, provider="amazon", status="connected", account_label="Amazon A",
         )

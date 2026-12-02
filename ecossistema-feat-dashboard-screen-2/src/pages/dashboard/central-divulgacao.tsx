@@ -25,6 +25,9 @@ import { motion, AnimatePresence, Variants } from "framer-motion";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
+import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
+import { moderateText } from "../../services/textModeration";
+import type { LayerResult } from "../../services/disclosureTypes";
 
 const containerVars: Variants = {
   hidden: { opacity: 0 },
@@ -54,11 +57,12 @@ export interface ConsolidatedModeration {
   visualLayer: ModerationLayerResult;
 }
 
-const MOCK_PRODUCTS = [
-  { id: "p-001", name: "iPhone 15 Pro 256GB Titanium", marketplaceName: "Amazon", affiliateUrl: "https://example.com/aff/iphone15" },
-  { id: "p-002", name: "MacBook Air M2 13\" 256GB SSD", marketplaceName: "Magazine Luiza", affiliateUrl: "https://example.com/aff/macbook" },
-  { id: "p-003", name: "AirPods Pro 2ª Geração USB-C", marketplaceName: "Amazon", affiliateUrl: "https://example.com/aff/airpods" },
-];
+interface SelectableCatalogProduct {
+  id: string;
+  name: string;
+  marketplaceName: string;
+  affiliateUrl: string;
+}
 
 const STATUS_CONFIG: Record<ModerationStatus, { label: string; bg: string; text: string; icon: React.ComponentType<{ className?: string }> }> = {
   idle: { label: "Pendente", bg: "bg-gray-100 dark:bg-gray-800", text: "text-gray-600 dark:text-gray-400", icon: HelpCircle },
@@ -78,29 +82,97 @@ const createEmptyModeration = (): ConsolidatedModeration => ({
   visualLayer: { status: "idle", categories: [], explanation: "Aguardando inspeção visual.", analyzedAt: null },
 });
 
-async function runLocalModeration(title: string, caption: string, imageFile: File | null): Promise<ConsolidatedModeration> {
-  await new Promise((resolve) => setTimeout(resolve, 800));
-  const fullText = `${title} ${caption}`.toLowerCase();
-  const hasProfanity = /(palavrao|merda|foda|puta|porra|arrombado)/i.test(fullText);
-  const hasSpam = /(pix em dobro|ganhe dinheiro facil|urubu do pix|retorno garantido)/i.test(fullText);
+function mapLayerToModeration(
+  result: LayerResult,
+  approvedText: string
+): ModerationLayerResult {
+  const statusMap: Record<LayerResult["status"], ModerationStatus> = {
+    approved: "approved",
+    rejected: "rejected",
+    needs_review: "needs_review",
+    not_verified: "not_verified",
+    technical_error: "error",
+  };
+  const categories = Array.from(
+    new Set(
+      result.violations.map((v) => {
+        if (v.category === "offensive" || v.category === "insult" || v.category === "threat") return "offensive_language";
+        if (v.category === "sexual") return "sexual_content";
+        if (v.category === "spam") return "spam";
+        return "profanity";
+      })
+    )
+  ) as ModerationCategory[];
+  const explanation =
+    result.violations[0]?.explanation ||
+    result.error ||
+    (result.status === "not_verified" ? "Não foi possível verificar esta camada." : approvedText);
+  return {
+    status: statusMap[result.status],
+    categories,
+    explanation,
+    analyzedAt: result.status === "not_verified" ? null : new Date().toISOString(),
+  };
+}
 
-  let textLayer: ModerationLayerResult = { status: "approved", categories: [], explanation: "Texto verificado e livre de infrações das políticas do Scallora.", analyzedAt: new Date().toISOString() };
-  if (hasProfanity || hasSpam) {
-    textLayer = { status: "rejected", categories: hasProfanity ? ["profanity"] : ["spam"], explanation: "Linguagem imprópria ou termos associados a fraudes/spam identificados.", analyzedAt: new Date().toISOString() };
+async function runLocalModeration(title: string, caption: string, imageFile: File | null): Promise<ConsolidatedModeration> {
+  const fullText = `${title} ${caption}`.trim();
+  const textRes = fullText
+    ? moderateText(fullText)
+    : { status: "not_verified" as const, violations: [] };
+  const textLayer = mapLayerToModeration(
+    textRes,
+    "Texto verificado e livre de infrações das políticas do Scallora."
+  );
+
+  let ocrLayer: ModerationLayerResult = {
+    status: "not_verified",
+    categories: [],
+    explanation: "Nenhuma imagem enviada para execução do OCR.",
+    analyzedAt: null,
+  };
+  let visualLayer: ModerationLayerResult = {
+    status: "not_verified",
+    categories: [],
+    explanation: "Nenhuma imagem enviada para análise visual.",
+    analyzedAt: null,
+  };
+
+  if (imageFile) {
+    const [{ moderateImageText }, { moderateImageVisual }] = await Promise.all([
+      import("../../services/ocrService"),
+      import("../../services/visualModeration"),
+    ]);
+    const [ocrRes, visualRes] = await Promise.all([
+      moderateImageText(imageFile),
+      moderateImageVisual(imageFile),
+    ]);
+    ocrLayer = mapLayerToModeration(
+      ocrRes,
+      "Leitura de texto na imagem concluída sem violações."
+    );
+    visualLayer = mapLayerToModeration(
+      visualRes,
+      "Análise visual concluída sem conteúdos explícitos."
+    );
   }
 
-  const ocrLayer: ModerationLayerResult = imageFile
-    ? { status: "approved", categories: [], explanation: "Leitura de texto na imagem concluída sem violações.", analyzedAt: new Date().toISOString() }
-    : { status: "not_verified", categories: [], explanation: "Nenhuma imagem enviada para execução do OCR.", analyzedAt: null };
+  const statuses = [textLayer.status, ocrLayer.status, visualLayer.status];
+  const consolidatedStatus: ModerationStatus = statuses.includes("rejected")
+    ? "rejected"
+    : statuses.includes("needs_review")
+    ? "needs_review"
+    : textLayer.status === "approved"
+    ? "approved"
+    : "not_verified";
 
-  const visualLayer: ModerationLayerResult = imageFile
-    ? { status: "approved", categories: [], explanation: "Análise visual concluída sem conteúdos explícitos.", analyzedAt: new Date().toISOString() }
-    : { status: "not_verified", categories: [], explanation: "Nenhuma imagem enviada para análise visual.", analyzedAt: null };
-
-  const isRejected = textLayer.status === "rejected" || ocrLayer.status === "rejected" || visualLayer.status === "rejected";
-  const consolidatedStatus: ModerationStatus = isRejected ? "rejected" : "approved";
-
-  return { status: consolidatedStatus, isApproved: consolidatedStatus === "approved", textLayer, ocrLayer, visualLayer };
+  return {
+    status: consolidatedStatus,
+    isApproved: consolidatedStatus === "approved",
+    textLayer,
+    ocrLayer,
+    visualLayer,
+  };
 }
 
 interface DisclosurePageProps {
@@ -111,6 +183,7 @@ interface DisclosurePageProps {
 type ShareChannel = "whatsapp" | "telegram" | "facebook" | "x" | "native";
 
 export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
+  const [catalogProducts, setCatalogProducts] = useState<SelectableCatalogProduct[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>("");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
@@ -137,12 +210,35 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    productsApi
+      .getProducts({ page_size: 50 })
+      .then((res) => {
+        if (!active) return;
+        setCatalogProducts(
+          (res.results || []).map((p: CatalogProduct) => ({
+            id: p.id,
+            name: p.name,
+            marketplaceName: p.platform_display_name || p.platform,
+            affiliateUrl: p.affiliate_link || p.original_url || "",
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setCatalogProducts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
   const invalidateModeration = () => { if (moderation.status !== "idle") setModeration(createEmptyModeration()); };
 
   const handleSelectProduct = (productId: string) => {
     setSelectedProductId(productId);
-    const product = MOCK_PRODUCTS.find((p) => p.id === productId);
+    const product = catalogProducts.find((p) => p.id === productId);
     if (product) { setTitle(product.name); setAffiliateUrl(product.affiliateUrl || ""); invalidateModeration(); }
   };
 
@@ -270,7 +366,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               <div className="relative">
                 <select value={selectedProductId} onChange={(e) => handleSelectProduct(e.target.value)} className="h-9 w-full appearance-none pl-3 pr-8 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors cursor-pointer">
                   <option value="">Selecione um produto cadastrado...</option>
-                  {MOCK_PRODUCTS.map((p) => (<option key={p.id} value={p.id}>{p.name} ({p.marketplaceName})</option>))}
+                  {catalogProducts.map((p) => (<option key={p.id} value={p.id}>{p.name} ({p.marketplaceName})</option>))}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
               </div>

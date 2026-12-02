@@ -1,0 +1,16 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/*.sqlite3
+**/db_dump.sql
+BANCO_DE_DADOS.md
+*.zip
+.claude/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/logs/
+**/private_reports/
+**/media/
+ecossistema-main/aflmain/desktop_app/
+ecossistema-main/aflmain/docs/
