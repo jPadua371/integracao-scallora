@@ -18,14 +18,26 @@ def post(client, url, payload=None, token=None):
 class FrontendRegisterTests(TestCase):
     def test_register_creates_user_profile_and_returns_working_token(self):
         res = post(self.client, "/api/desktop/register/", {
-            "nome": "Ana Teste", "email": "Ana@Example.com", "password": "SenhaForte#2026x", "timezone": "America/Sao_Paulo",
+            "nome": "Ana Teste",
+            "email": "Ana@Example.com",
+            "telefone": "(11) 99999-0000",
+            "nicho": "Casa e Cozinha",
+            "password": "SenhaForte#2026x",
+            "timezone": "America/Sao_Paulo",
         })
         self.assertEqual(res.status_code, 201, res.content)
         user = User.objects.get(email="ana@example.com")
         profile = PerfilUsuario.objects.get(owner=user)
         self.assertFalse(profile.onboarding_completed)
+        self.assertEqual(profile.telefone, "(11) 99999-0000")
+        self.assertEqual(profile.nicho, "Casa e Cozinha")
         me = self.client.get("/api/desktop/me/", HTTP_AUTHORIZATION=f"Bearer {res.json()['token']}")
         self.assertEqual(me.status_code, 200)
+        usuario = me.json()["usuario"]
+        self.assertEqual(usuario["nome"], "Ana Teste")
+        self.assertEqual(usuario["email"], "ana@example.com")
+        self.assertEqual(usuario["telefone"], "(11) 99999-0000")
+        self.assertEqual(usuario["nicho"], "Casa e Cozinha")
 
     def test_register_rejects_duplicate_email_and_weak_password(self):
         User.objects.create_user(username="dup@example.com", email="dup@example.com", password="SenhaForte#2026x")

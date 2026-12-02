@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Settings as SettingsIcon, Search, Filter, X, Moon, Sun, Link2, CheckCircle2, Clock, AlertTriangle, Plug, ExternalLink, Info, Shield, Palette, UserCog, BellRing, Lock, RefreshCw, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { MOCK_PLATFORMS, emptyPlatformFilters, filterPlatforms, computeIntegrationKpis, formatDateTime, formatRelative } from "../../mocks/mockIntegrations";
@@ -7,7 +8,7 @@ import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { fetchIntegrations } from "../../services/metricsApi";
-import { djangoRequest } from "../../services/djangoClient";
+import { fetchCurrentUser, getCachedUser, updateCurrentUser } from "../../services/authApi";
 
 import magaluLogo from "../../assets/marketplace/magalulogo.svg";
 import mercadoLivreLogo from "../../assets/marketplace/mercadolivrelogo.png";
@@ -55,8 +56,24 @@ const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, 
 
 interface SettingsPageProps { isDark?: boolean; setIsDark?: (value: boolean) => void; }
 
+const VALID_TABS: SettingsTab[] = ["integrations", "account", "preferences", "notifications", "security"];
+
 export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
-  const [tab, setTab] = useState<SettingsTab>("integrations");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab") as SettingsTab | null;
+  const initialTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "integrations";
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+
+  useEffect(() => {
+    if (tabParam && VALID_TABS.includes(tabParam) && tabParam !== tab) {
+      setTab(tabParam);
+    }
+  }, [tabParam, tab]);
+
+  const handleTabChange = (next: SettingsTab) => {
+    setTab(next);
+    setSearchParams(next === "integrations" ? {} : { tab: next }, { replace: true });
+  };
 
   return (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" }} className="flex-1 min-w-0 bg-gray-50 dark:bg-gray-950 p-4 sm:p-6 overflow-x-hidden overflow-y-auto">
@@ -73,11 +90,11 @@ export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
       </motion.div>
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.05 }} className="flex gap-1 mb-6 overflow-x-auto border-b border-gray-200 dark:border-gray-800 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <TabButton active={tab === "integrations"} onClick={() => setTab("integrations")} icon={Plug} label="Integrações" />
-        <TabButton active={tab === "account"} onClick={() => setTab("account")} icon={UserCog} label="Conta e perfil" />
-        <TabButton active={tab === "preferences"} onClick={() => setTab("preferences")} icon={Palette} label="Preferências" />
-        <TabButton active={tab === "notifications"} onClick={() => setTab("notifications")} icon={BellRing} label="Notificações" />
-        <TabButton active={tab === "security"} onClick={() => setTab("security")} icon={Lock} label="Segurança" />
+        <TabButton active={tab === "integrations"} onClick={() => handleTabChange("integrations")} icon={Plug} label="Integrações" />
+        <TabButton active={tab === "account"} onClick={() => handleTabChange("account")} icon={UserCog} label="Conta e perfil" />
+        <TabButton active={tab === "preferences"} onClick={() => handleTabChange("preferences")} icon={Palette} label="Preferências" />
+        <TabButton active={tab === "notifications"} onClick={() => handleTabChange("notifications")} icon={BellRing} label="Notificações" />
+        <TabButton active={tab === "security"} onClick={() => handleTabChange("security")} icon={Lock} label="Segurança" />
       </motion.div>
 
       <AnimatePresence mode="wait">
@@ -443,34 +460,50 @@ function KpiCard({ icon: Icon, tone, label, value, hint }: { icon: React.Compone
 }
 
 function AccountTab() {
-  const [prefs, setPrefs] = useState<AccountPreferences>({ displayName: "", email: "" });
+  const cached = getCachedUser();
+  const [prefs, setPrefs] = useState<AccountPreferences>({
+    displayName: cached?.nome || cached?.username || "",
+    email: cached?.email || cached?.username || "",
+    telefone: cached?.telefone || "",
+    nicho: cached?.nicho || "",
+  });
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    djangoRequest<{ usuario?: { nome?: string; username?: string } }>("/api/desktop/me/").then((res) => {
-      if (!active || !res.ok || !res.data?.usuario) return;
+    fetchCurrentUser().then((usuario) => {
+      if (!active || !usuario) return;
       setPrefs({
-        displayName: res.data.usuario.nome || res.data.usuario.username || "",
-        email: res.data.usuario.username || "",
+        displayName: usuario.nome || usuario.username || "",
+        email: usuario.email || usuario.username || "",
+        telefone: usuario.telefone || "",
+        nicho: usuario.nicho || "",
       });
     });
     return () => {
       active = false;
     };
   }, []);
-  const save = () => {
-    const profileUrl = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/perfil/`;
-    window.open(profileUrl, "_blank", "noopener,noreferrer");
-    setToast("Edite seu perfil completo na página de conta.");
-    window.setTimeout(() => setToast(null), 2400);
+  const save = async () => {
+    setSaving(true);
+    const res = await updateCurrentUser({
+      nome: prefs.displayName,
+      telefone: prefs.telefone,
+      nicho: prefs.nicho,
+    });
+    setSaving(false);
+    setToast(res.ok ? "Perfil atualizado com sucesso!" : res.error);
+    window.setTimeout(() => setToast(null), 2600);
   };
   return (
     <div className="max-w-2xl">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Preferências básicas da sua conta.</p></div>
+        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Seus dados cadastrais e nicho de atuação exibidos no Scallora.</p></div>
         <Field label="Nome de exibição"><input type="text" value={prefs.displayName} onChange={(e) => setPrefs({ ...prefs, displayName: e.target.value })} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
         <Field label="E-mail"><input type="email" value={prefs.email} disabled className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/50 text-xs text-gray-500 cursor-not-allowed" /></Field>
-        <div className="flex justify-end pt-2"><button onClick={save} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs">Salvar alterações</button></div>
+        <Field label="Nicho de atuação"><input type="text" value={prefs.nicho} onChange={(e) => setPrefs({ ...prefs, nicho: e.target.value })} placeholder="Ex: Casa e Cozinha, Tech, Moda" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+        <Field label="Telefone / WhatsApp"><input type="text" value={prefs.telefone} onChange={(e) => setPrefs({ ...prefs, telefone: e.target.value })} placeholder="(11) 99999-9999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+        <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar alterações"}</button></div>
       </div>
       <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
     </div>

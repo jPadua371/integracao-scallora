@@ -28,6 +28,7 @@ class CadastroForm(forms.Form):
         widget=forms.DateInput(attrs={"type": "date"}),
     )
     telefone = forms.CharField(max_length=30, required=False, label="Telefone")
+    nicho = forms.CharField(max_length=120, required=False, label="Nicho de atuação")
     pais = forms.CharField(max_length=80, required=False, initial="Brasil")
     estado = forms.CharField(max_length=100, required=False)
     cidade = forms.CharField(max_length=120, required=False)

@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
+import { useLocation, useNavigate, Link as RouterLink } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MuiCard from '@mui/material/Card';
@@ -36,6 +37,12 @@ const Card = styled(MuiCard)(({ theme }) => ({
 
 export default function SignInCard() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as {
+    registered?: boolean;
+    email?: string;
+    from?: { pathname?: string };
+  } | null;
 
   const [emailError, setEmailError] = React.useState(false);
   const [emailErrorMessage, setEmailErrorMessage] = React.useState('');
@@ -102,7 +109,11 @@ export default function SignInCard() {
       setLoginError(result.error);
       return;
     }
-    navigate('/coleta-geral');
+    const target =
+      locationState?.from?.pathname && locationState.from.pathname !== '/'
+        ? locationState.from.pathname
+        : '/dashboardv2';
+    navigate(target, { replace: true });
   };
 
   return (
@@ -127,6 +138,11 @@ export default function SignInCard() {
       >
         Entrar
       </Typography>
+      {locationState?.registered && (
+        <Alert severity="success" variant="outlined">
+          Conta criada com sucesso! Faça login para acessar seu dashboard.
+        </Alert>
+      )}
       <Box
         component="form"
         onSubmit={handleSubmit}
@@ -136,6 +152,8 @@ export default function SignInCard() {
         <FormControl>
           <FormLabel htmlFor="email">Email</FormLabel>
           <TextField
+            key={locationState?.email ?? 'empty'}
+            defaultValue={locationState?.email ?? ''}
             error={emailError}
             helperText={emailErrorMessage}
             id="email"
@@ -143,7 +161,7 @@ export default function SignInCard() {
             name="email"
             placeholder="suaconta@email.com"
             autoComplete="email"
-            autoFocus
+            autoFocus={!locationState?.email}
             required
             fullWidth
             variant="outlined"
@@ -171,7 +189,7 @@ export default function SignInCard() {
             type="password"
             id="password"
             autoComplete="current-password"
-            autoFocus
+            autoFocus={Boolean(locationState?.email)}
             required
             fullWidth
             variant="outlined"

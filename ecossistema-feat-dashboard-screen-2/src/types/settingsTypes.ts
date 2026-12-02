@@ -66,6 +66,8 @@ export interface PlatformFilters {
 export interface AccountPreferences {
   displayName: string;
   email: string;
+  telefone: string;
+  nicho: string;
 }
 
 export interface GeneralPreferences {

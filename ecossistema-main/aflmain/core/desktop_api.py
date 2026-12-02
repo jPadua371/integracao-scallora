@@ -23,7 +23,7 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.text import slugify
 
-from .models import Afiliado, AlertaSistema, Execucao, HistoricoPreco, LogExecucao, Oferta, Produto, TrustedDevice
+from .models import Afiliado, AlertaSistema, Execucao, HistoricoPreco, LogExecucao, Oferta, PerfilUsuario, Produto, TrustedDevice
 from .data_provenance import build_deduplication_key, record_provenance, create_data_relationship
 from .security import (
     clear_login_failures,
@@ -53,6 +53,22 @@ def _json_body(request):
 
 def _error(message, status=400, **extra):
     return JsonResponse({"sucesso": False, "erro": message, **extra}, status=status)
+
+
+def _usuario_payload(user):
+    perfil = getattr(user, "perfil_local", None)
+    return {
+        "id": user.pk,
+        "username": user.get_username(),
+        "nome": user.get_full_name() or user.get_username(),
+        "email": user.email or user.get_username(),
+        "telefone": perfil.telefone if perfil else "",
+        "nicho": perfil.nicho if perfil else "",
+        "cidade": perfil.cidade if perfil else "",
+        "estado": perfil.estado if perfil else "",
+        "pais": perfil.pais if perfil else "Brasil",
+        "timezone": perfil.timezone if perfil else "America/Sao_Paulo",
+    }
 
 
 def _token_for(user, device_id=None):
@@ -226,16 +242,49 @@ def desktop_login(request):
         "sucesso": True,
         "token": token,
         "expires_in": TOKEN_MAX_AGE,
-        "usuario": {"id": user.pk, "username": user.get_username(), "nome": user.get_full_name() or user.get_username()},
+        "usuario": _usuario_payload(user),
     })
 
 
+@csrf_exempt
 @desktop_auth_required
 def desktop_me(request):
-    if request.method != "GET":
-        return _error("Use GET.", 405)
     user = request.desktop_user
-    return JsonResponse({"sucesso": True, "usuario": {"id": user.pk, "username": user.get_username(), "nome": user.get_full_name() or user.get_username()}})
+    if request.method == "GET":
+        return JsonResponse({"sucesso": True, "usuario": _usuario_payload(user)})
+    if request.method not in ("PATCH", "PUT"):
+        return _error("Use GET ou PATCH.", 405)
+
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    with transaction.atomic():
+        if "nome" in data:
+            nome = str(data.get("nome") or "").strip()[:150]
+            if not nome:
+                return _error("Informe seu nome.")
+            user.first_name = nome
+            user.last_name = ""
+            user.save(update_fields=["first_name", "last_name"])
+
+        perfil, _ = PerfilUsuario.objects.get_or_create(owner=user)
+        updated_fields = []
+        for field, max_len in (
+            ("telefone", 30),
+            ("nicho", 120),
+            ("cidade", 120),
+            ("estado", 100),
+            ("pais", 80),
+        ):
+            if field in data:
+                setattr(perfil, field, str(data.get(field) or "").strip()[:max_len])
+                updated_fields.append(field)
+        if updated_fields:
+            perfil.save(update_fields=updated_fields)
+
+    user.refresh_from_db()
+    return JsonResponse({"sucesso": True, "usuario": _usuario_payload(user)})
 
 
 @desktop_auth_required

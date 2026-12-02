@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -39,8 +39,8 @@ const Card = styled(MuiCard)(({ theme }) => ({
 }));
 
 const SignUpContainer = styled(Stack)(({ theme }) => ({
-  height: "100vh",
-  minHeight: "100%",
+  minHeight: "100dvh",
+  overflowY: "auto",
   padding: theme.spacing(2),
   [theme.breakpoints.up("sm")]: {
     padding: theme.spacing(4),
@@ -71,11 +71,14 @@ export default function SignUp(props) {
   const [emailErrorMessage, setEmailErrorMessage] = React.useState("");
   const [passwordError, setPasswordError] = React.useState(false);
   const [passwordErrorMessage, setPasswordErrorMessage] = React.useState("");
+  const [nichoError, setNichoError] = React.useState(false);
+  const [nichoErrorMessage, setNichoErrorMessage] = React.useState("");
 
   const validateInputs = () => {
     const email = document.getElementById("email");
     const password = document.getElementById("password");
     const name = document.getElementById("name");
+    const nicho = document.getElementById("nicho");
 
     let isValid = true;
 
@@ -97,13 +100,22 @@ export default function SignUp(props) {
       setPasswordErrorMessage("");
     }
 
-    if (!name.value || name.value.length < 1) {
+    if (!name.value || name.value.trim().length < 1) {
       setNameError(true);
       setNameErrorMessage("O nome é obrigatório.");
       isValid = false;
     } else {
       setNameError(false);
       setNameErrorMessage("");
+    }
+
+    if (!nicho?.value || nicho.value.trim().length < 2) {
+      setNichoError(true);
+      setNichoErrorMessage("Informe seu nicho de atuação.");
+      isValid = false;
+    } else {
+      setNichoError(false);
+      setNichoErrorMessage("");
     }
 
     return isValid;
@@ -113,19 +125,27 @@ export default function SignUp(props) {
     event.preventDefault();
     if (!validateInputs()) return;
     const data = new FormData(event.currentTarget);
+    const emailValue = String(data.get("email") ?? "").trim().toLowerCase();
     setSubmitting(true);
     setSubmitError("");
     const result = await register(
       String(data.get("name") ?? ""),
-      String(data.get("email") ?? ""),
-      String(data.get("password") ?? "")
+      emailValue,
+      String(data.get("password") ?? ""),
+      {
+        telefone: String(data.get("telefone") ?? ""),
+        nicho: String(data.get("nicho") ?? ""),
+      }
     );
     setSubmitting(false);
     if (!result.ok) {
       setSubmitError(result.error);
       return;
     }
-    navigate("/coleta-geral");
+    navigate("/login", {
+      replace: true,
+      state: { registered: true, email: emailValue },
+    });
   };
 
   return (
@@ -177,6 +197,31 @@ export default function SignUp(props) {
               />
             </FormControl>
             <FormControl>
+              <FormLabel htmlFor="nicho">Nicho de atuação</FormLabel>
+              <TextField
+                required
+                fullWidth
+                id="nicho"
+                name="nicho"
+                placeholder="Ex: Casa e Cozinha, Tech, Moda"
+                variant="outlined"
+                error={nichoError}
+                helperText={nichoErrorMessage}
+                color={nichoError ? "error" : "primary"}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel htmlFor="telefone">Telefone / WhatsApp (opcional)</FormLabel>
+              <TextField
+                fullWidth
+                id="telefone"
+                name="telefone"
+                placeholder="(11) 99999-9999"
+                autoComplete="tel"
+                variant="outlined"
+              />
+            </FormControl>
+            <FormControl>
               <FormLabel htmlFor="password">Senha</FormLabel>
               <TextField
                 required
@@ -212,7 +257,7 @@ export default function SignUp(props) {
           </Box>
           <Typography sx={{ textAlign: "center" }}>
             Já tem uma conta?{" "}
-            <Link href="/" variant="body2" sx={{ alignSelf: "center" }}>
+            <Link component={RouterLink} to="/login" variant="body2" sx={{ alignSelf: "center" }}>
               Entrar
             </Link>
           </Typography>

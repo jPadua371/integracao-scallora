@@ -29,6 +29,19 @@ class DesktopApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["usuario"]["username"], "desktop_tester")
 
+    def test_patch_me_updates_profile_fields(self):
+        self._auth(self._token())
+        response = self.client.patch(
+            "/api/desktop/me/",
+            data=json.dumps({"nome": "Tester Atualizado", "telefone": "11988887777", "nicho": "Tech"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        usuario = response.json()["usuario"]
+        self.assertEqual(usuario["nome"], "Tester Atualizado")
+        self.assertEqual(usuario["telefone"], "11988887777")
+        self.assertEqual(usuario["nicho"], "Tech")
+
     def test_invalid_login_is_rejected(self):
         response = self.client.post(
             "/api/desktop/login/",

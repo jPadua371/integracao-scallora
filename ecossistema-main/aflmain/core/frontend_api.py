@@ -23,6 +23,7 @@ from .desktop_api import (
     _error,
     _json_body,
     _token_for,
+    _usuario_payload,
     desktop_auth_required,
 )
 from .forms import CadastroForm
@@ -52,6 +53,11 @@ def frontend_register(request):
     form = CadastroForm({
         "nome": data.get("nome", ""),
         "email": data.get("email", ""),
+        "telefone": data.get("telefone", ""),
+        "nicho": data.get("nicho", ""),
+        "pais": data.get("pais") or "Brasil",
+        "estado": data.get("estado", ""),
+        "cidade": data.get("cidade", ""),
         "timezone": data.get("timezone") or "America/Sao_Paulo",
         "password": password,
         "password_confirm": data.get("password_confirm", password),
@@ -69,6 +75,11 @@ def frontend_register(request):
         )
         PerfilUsuario.objects.create(
             owner=user,
+            telefone=(dados.get("telefone") or "").strip(),
+            nicho=(dados.get("nicho") or "").strip(),
+            pais=(dados.get("pais") or "Brasil").strip(),
+            estado=(dados.get("estado") or "").strip(),
+            cidade=(dados.get("cidade") or "").strip(),
             timezone=dados.get("timezone") or "America/Sao_Paulo",
             onboarding_preferences_completed=False,
             onboarding_completed=False,
@@ -77,7 +88,7 @@ def frontend_register(request):
         "sucesso": True,
         "token": _token_for(user),
         "expires_in": TOKEN_MAX_AGE,
-        "usuario": {"id": user.pk, "username": user.get_username(), "nome": user.get_full_name() or user.get_username()},
+        "usuario": _usuario_payload(user),
     }, status=201)
 
 

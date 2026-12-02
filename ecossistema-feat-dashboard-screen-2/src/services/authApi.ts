@@ -1,9 +1,52 @@
 import { clearToken, djangoRequest, setToken } from "./djangoClient";
 
+export interface UserProfile {
+  id: number;
+  username: string;
+  nome: string;
+  email: string;
+  telefone?: string;
+  nicho?: string;
+  cidade?: string;
+  estado?: string;
+  pais?: string;
+  timezone?: string;
+}
+
 interface LoginResponse {
   sucesso: boolean;
   token: string;
-  usuario: { id: number; username: string; nome: string };
+  usuario: UserProfile;
+}
+
+interface MeResponse {
+  sucesso: boolean;
+  usuario: UserProfile;
+}
+
+const USER_STORAGE_KEY = "skallora_user";
+export const USER_UPDATED_EVENT = "skallora:user-updated";
+
+export function getCachedUser(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setCachedUser(user: UserProfile | null): void {
+  try {
+    if (user) {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(USER_STORAGE_KEY);
+    }
+    window.dispatchEvent(new Event(USER_UPDATED_EVENT));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export async function login(username: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -15,25 +58,61 @@ export async function login(username: string, password: string): Promise<{ ok: t
   });
   if (!res.ok) return { ok: false, error: res.error };
   setToken(res.data.token);
+  setCachedUser(res.data.usuario);
   return { ok: true };
 }
 
-export async function register(name: string, email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function register(
+  name: string,
+  email: string,
+  password: string,
+  extra?: { telefone?: string; nicho?: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
   let timezone = "America/Sao_Paulo";
   try {
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone;
   } catch {
     /* mantém o padrão */
   }
-  // Cria a conta e já recebe o token (o usuário entra logado).
+  // Cria a conta no banco e exige login explícito na tela de login.
   const res = await djangoRequest<LoginResponse>("/api/desktop/register/", {
     method: "POST",
-    body: { nome: name.trim(), email: email.trim().toLowerCase(), password, timezone },
+    body: {
+      nome: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      telefone: extra?.telefone?.trim() ?? "",
+      nicho: extra?.nicho?.trim() ?? "",
+      timezone,
+    },
     anonymous: true,
   });
   if (!res.ok) return { ok: false, error: res.error };
-  setToken(res.data.token);
+  clearToken();
+  setCachedUser(null);
   return { ok: true };
 }
 
-export const logout = clearToken;
+export async function fetchCurrentUser(): Promise<UserProfile | null> {
+  const res = await djangoRequest<MeResponse>("/api/desktop/me/");
+  if (!res.ok || !res.data?.usuario) return null;
+  setCachedUser(res.data.usuario);
+  return res.data.usuario;
+}
+
+export async function updateCurrentUser(
+  payload: Partial<Pick<UserProfile, "nome" | "telefone" | "nicho" | "cidade" | "estado" | "pais">>,
+): Promise<{ ok: true; user: UserProfile } | { ok: false; error: string }> {
+  const res = await djangoRequest<MeResponse>("/api/desktop/me/", {
+    method: "PATCH",
+    body: payload,
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  setCachedUser(res.data.usuario);
+  return { ok: true, user: res.data.usuario };
+}
+
+export function logout(): void {
+  clearToken();
+  setCachedUser(null);
+}
