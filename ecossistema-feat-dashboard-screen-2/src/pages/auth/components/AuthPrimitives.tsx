@@ -79,8 +79,6 @@ export function AuthSplitLayout({
         </header>
 
         <aside className="auth-brand-col" aria-label="Sobre o Scallora">
-          <ScalloraLogo />
-
           <div className="auth-brand-body">
             <h2 className="auth-brand-quote">{quote}</h2>
             <ul className="auth-brand-list">
