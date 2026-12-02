@@ -27,7 +27,6 @@ export function ScalloraLogo() {
           strokeLinecap="round"
         />
       </svg>
-      <span className="auth-logo-text">Scallora</span>
     </div>
   );
 }

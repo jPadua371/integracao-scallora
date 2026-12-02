@@ -19,9 +19,9 @@
   --auth-danger: #B91C1C;
   --auth-danger-bg: #FEF2F2;
   --auth-danger-border: #FECACA;
-  --auth-success: #0F766E;
-  --auth-success-bg: #F0FDFA;
-  --auth-success-border: #99F6E4;
+  --auth-success: #1E40AF;
+  --auth-success-bg: #EFF6FF;
+  --auth-success-border: #BFDBFE;
 
   /* Typography */
   --auth-font: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

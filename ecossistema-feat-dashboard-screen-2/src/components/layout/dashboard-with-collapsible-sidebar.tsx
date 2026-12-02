@@ -1014,43 +1014,6 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
         <div className="lg:col-span-2"><ClicksSalesCard dateRange={dateRange} now={now} backendSalesClicks={backendData?.sales_clicks} /></div>
         <div className="lg:col-span-1"><FinancialThermometer isDark={isDark} setIsDark={setIsDark} backendThermometer={backendData?.financial_thermometer ?? null} /></div>
       </motion.div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2">
-          <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-6 shadow-xs h-full">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Atividade recente</h3>
-              <button type="button" className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium">Ver tudo</button>
-            </div>
-            <div className="space-y-3">
-              {RECENT_ACTIVITIES.map((activity) => {
-                const style = ACTIVITY_STYLES[activity.color];
-                return (
-                  <div key={activity.title} className="flex items-center space-x-3 p-2.5 rounded-md hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-                    <div className={`p-2 rounded-md ${style.bg}`}><activity.icon className={`h-4 w-4 ${style.text}`} /></div>
-                    <div className="flex-1 min-w-0"><p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">{activity.title}</p><p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{activity.desc}</p></div>
-                    <div className="text-[11px] text-gray-400 dark:text-gray-500 shrink-0">{activity.time}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        <div className="space-y-4">
-          <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">Estatísticas rápidas</h3>
-            <div className="space-y-3">
-              {QUICK_STATS.map((stat) => (<div key={stat.label} className="space-y-2"><div className="flex justify-between items-center"><span className="text-xs text-gray-600 dark:text-gray-400">{stat.label}</span><span className="text-xs font-medium text-gray-900 dark:text-gray-100">{stat.value}</span></div><div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5"><div className={`${stat.bar} h-1.5 rounded-full`} style={{ width: stat.width }} /></div></div>))}
-            </div>
-          </div>
-          <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">Principais produtos</h3>
-            <div className="space-y-2.5">
-              {topProducts.map((product) => (<div key={product.name} className="flex items-center justify-between py-1"><span className="text-xs text-gray-600 dark:text-gray-400">{product.name}</span><span className="text-xs font-medium text-gray-900 dark:text-gray-100">R$ {product.price}</span></div>))}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

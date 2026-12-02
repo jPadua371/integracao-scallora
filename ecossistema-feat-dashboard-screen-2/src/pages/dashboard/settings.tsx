@@ -42,12 +42,16 @@ function getPlatformLogo(platform: Platform) {
   return byName ?? null;
 }
 
-const INITIAL_PLATFORMS: Platform[] = MOCK_PLATFORMS.map((p) => {
-  if (p.id === "magalu") {
-    return { ...p, status: "disconnected", connectedAt: undefined, lastSyncAt: undefined };
-  }
-  return { ...p, status: "developing", connectedAt: undefined, lastSyncAt: undefined };
-});
+const ALLOWED_SETTINGS_PLATFORMS = new Set(["magalu", "mercadolivre", "shopee"]);
+
+const INITIAL_PLATFORMS: Platform[] = MOCK_PLATFORMS
+  .filter((p) => ALLOWED_SETTINGS_PLATFORMS.has(p.id))
+  .map((p) => {
+    if (p.id === "magalu") {
+      return { ...p, status: "disconnected", connectedAt: undefined, lastSyncAt: undefined };
+    }
+    return { ...p, status: "developing", connectedAt: undefined, lastSyncAt: undefined };
+  });
 
 const PROVIDER_TO_PLATFORM_ID: Record<string, string> = {
   magalu: "magalu",
