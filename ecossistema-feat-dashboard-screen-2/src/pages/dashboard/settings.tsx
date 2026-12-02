@@ -1,14 +1,23 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Settings as SettingsIcon, Search, Filter, X, Moon, Sun, Link2, CheckCircle2, Clock, AlertTriangle, Plug, ExternalLink, Info, Shield, Palette, UserCog, BellRing, Lock, RefreshCw, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Settings as SettingsIcon, Search, Filter, X, Moon, Sun, Link2, CheckCircle2, Clock, AlertTriangle, Plug, ExternalLink, Info, Shield, Palette, UserCog, BellRing, Lock, RefreshCw, ChevronDown, SlidersHorizontal, Trash2, KeyRound, Smartphone, Loader2 } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { MOCK_PLATFORMS, emptyPlatformFilters, filterPlatforms, computeIntegrationKpis, formatDateTime, formatRelative } from "../../mocks/mockIntegrations";
-import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES, CAPABILITY_LABELS, CAPABILITY_LEVEL_LABELS, CAPABILITY_LEVEL_STYLES, type Platform, type PlatformFilters, type IntegrationStatus, type PlatformCategory, type AccountPreferences, type GeneralPreferences, type NotificationPreferences, type SettingsTab } from "../../types/settingsTypes";
+import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES, CAPABILITY_LABELS, CAPABILITY_LEVEL_LABELS, CAPABILITY_LEVEL_STYLES, type Platform, type PlatformFilters, type IntegrationStatus, type PlatformCategory, type AccountPreferences, type SettingsTab } from "../../types/settingsTypes";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { fetchIntegrations } from "../../services/metricsApi";
 import { fetchCurrentUser, getCachedUser, updateCurrentUser } from "../../services/authApi";
+import {
+  deleteMarketplaceIntegration,
+  fetchBackendSettings,
+  revokeTrustedDevice,
+  saveMarketplaceIntegration,
+  syncMarketplaceCatalog,
+  updateBackendSettings,
+  type BackendSettingsResponse,
+} from "../../services/settingsApi";
 
 import magaluLogo from "../../assets/marketplace/magalulogo.svg";
 import mercadoLivreLogo from "../../assets/marketplace/mercadolivrelogo.png";
@@ -48,8 +57,14 @@ const PROVIDER_TO_PLATFORM_ID: Record<string, string> = {
   shopee: "shopee",
 };
 
+const PLATFORM_ID_TO_PROVIDER: Record<string, string> = {
+  amazon: "amazon",
+  magalu: "magalu",
+  mercadolivre: "mercado_livre",
+  shopee: "shopee",
+};
+
 const DJANGO_INTEGRATIONS_URL = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/integracoes/configuracoes/`;
-const DJANGO_INTEGRATIONS_DASHBOARD_URL = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/integracoes/`;
 
 const containerVars: Variants = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, ease: "easeOut" } } };
 const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
@@ -63,6 +78,25 @@ export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
   const tabParam = searchParams.get("tab") as SettingsTab | null;
   const initialTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "integrations";
   const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const [backendSettings, setBackendSettings] = useState<BackendSettingsResponse | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+
+  const loadSettings = useCallback(async () => {
+    setLoadingSettings(true);
+    const res = await fetchBackendSettings();
+    if (res.ok) {
+      setBackendSettings(res.data);
+      setSettingsError(null);
+    } else {
+      setSettingsError(res.error);
+    }
+    setLoadingSettings(false);
+  }, []);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   useEffect(() => {
     if (tabParam && VALID_TABS.includes(tabParam) && tabParam !== tab) {
@@ -80,7 +114,7 @@ export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
       <motion.div initial={{ opacity: 0, y: -15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="flex items-start justify-between gap-3 sm:gap-4 mb-6 sm:mb-8">
         <div className="flex-1 min-w-0">
           <h1 className="text-xl sm:text-3xl font-bold text-gray-900 dark:text-gray-100 leading-tight">Configurações</h1>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">Gerencie suas integrações, contas e preferências do Scallora.</p>
+          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">Gerencie suas integrações, perfil, preferências, canais e segurança no Scallora.</p>
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 pt-0.5">
           <NotificationPopover isDark={isDark} />
@@ -88,6 +122,13 @@ export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
           <UserNav />
         </div>
       </motion.div>
+
+      {settingsError && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-xs text-red-700 dark:text-red-300">
+          <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{settingsError}</span>
+          <button type="button" onClick={loadSettings} className="font-semibold underline">Tentar novamente</button>
+        </div>
+      )}
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.05 }} className="flex gap-1 mb-6 overflow-x-auto border-b border-gray-200 dark:border-gray-800 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <TabButton active={tab === "integrations"} onClick={() => handleTabChange("integrations")} icon={Plug} label="Integrações" />
@@ -101,9 +142,29 @@ export function SettingsPage({ isDark, setIsDark }: SettingsPageProps) {
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25, ease: "easeOut" }}>
           {tab === "integrations" && <IntegrationsTab />}
           {tab === "account" && <AccountTab />}
-          {tab === "preferences" && <PreferencesTab isDark={!!isDark} setIsDark={setIsDark || (() => {})} />}
-          {tab === "notifications" && <NotificationsTab />}
-          {tab === "security" && <SecurityTab />}
+          {tab === "preferences" && (
+            <PreferencesTab
+              isDark={!!isDark}
+              setIsDark={setIsDark || (() => {})}
+              loading={loadingSettings}
+              serverPrefs={backendSettings?.preferences ?? null}
+              onSaved={setBackendSettings}
+            />
+          )}
+          {tab === "notifications" && (
+            <NotificationsTab
+              loading={loadingSettings}
+              serverNotifs={backendSettings?.notifications ?? null}
+              onSaved={setBackendSettings}
+            />
+          )}
+          {tab === "security" && (
+            <SecurityTab
+              loading={loadingSettings}
+              security={backendSettings?.security ?? null}
+              onUpdated={setBackendSettings}
+            />
+          )}
         </motion.div>
       </AnimatePresence>
     </motion.div>
@@ -137,42 +198,46 @@ function IntegrationsTab() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    fetchIntegrations().then((data) => {
-      if (!active || !data) return;
-      const byPlatform = new Map<string, (typeof data.connections)[number]>();
-      for (const conn of data.connections) {
-        const pid = PROVIDER_TO_PLATFORM_ID[conn.provider] || conn.provider;
-        if (!byPlatform.has(pid) || conn.status === "connected") {
-          byPlatform.set(pid, conn);
-        }
+  const reloadIntegrations = useCallback(async () => {
+    const data = await fetchIntegrations();
+    if (!data) return;
+    const byPlatform = new Map<string, (typeof data.connections)[number]>();
+    for (const conn of data.connections) {
+      const pid = PROVIDER_TO_PLATFORM_ID[conn.provider] || conn.provider;
+      if (!byPlatform.has(pid) || conn.status === "connected") {
+        byPlatform.set(pid, conn);
       }
-      setPlatforms((prev) =>
-        prev.map((p) => {
-          const conn = byPlatform.get(p.id);
-          if (!conn) return p;
-          const mappedStatus: IntegrationStatus =
-            conn.status === "connected"
-              ? "connected"
-              : conn.status === "pending"
-              ? "pending"
-              : conn.status === "error" || conn.status === "reauth_required"
-              ? "error"
-              : "disconnected";
-          return {
-            ...p,
-            status: mappedStatus,
-            connectedAt: conn.last_validated_at || conn.created_at || undefined,
-            lastSyncAt: conn.last_synced_at || undefined,
-          };
-        })
-      );
-    });
-    return () => {
-      active = false;
-    };
+    }
+    setPlatforms((prev) =>
+      prev.map((p) => {
+        const base = INITIAL_PLATFORMS.find((item) => item.id === p.id) ?? p;
+        const conn = byPlatform.get(p.id);
+        if (!conn) {
+          return { ...base, connectionId: undefined, accountLabel: undefined };
+        }
+        const mappedStatus: IntegrationStatus =
+          conn.status === "connected"
+            ? "connected"
+            : conn.status === "pending"
+            ? "pending"
+            : conn.status === "error" || conn.status === "reauth_required"
+            ? "error"
+            : "disconnected";
+        return {
+          ...base,
+          status: mappedStatus,
+          connectionId: conn.id,
+          accountLabel: conn.account_label || undefined,
+          connectedAt: conn.last_validated_at || conn.created_at || undefined,
+          lastSyncAt: conn.last_synced_at || undefined,
+        };
+      })
+    );
   }, []);
+
+  useEffect(() => {
+    reloadIntegrations();
+  }, [reloadIntegrations]);
 
   const filtered = useMemo(() => filterPlatforms(platforms, filters), [platforms, filters]);
   const kpis = useMemo(() => computeIntegrationKpis(platforms), [platforms]);
@@ -181,26 +246,49 @@ function IntegrationsTab() {
   const hasActiveFilters = filters.search !== "" || filters.category !== "all" || activeAdvancedCount > 0;
 
   const clearFilters = () => setFilters(emptyPlatformFilters);
-  const showToast = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2600); };
+  const showToast = (msg: string) => { setToast(msg); window.setTimeout(() => setToast(null), 2800); };
 
-  const openIntegrationsConfig = () => {
-    window.open(DJANGO_INTEGRATIONS_URL, "_blank", "noopener,noreferrer");
-  };
-  const openIntegrationsDashboard = () => {
-    window.open(DJANGO_INTEGRATIONS_DASHBOARD_URL, "_blank", "noopener,noreferrer");
-  };
-  const connectPlatform = (_id: string) => {
-    openIntegrationsConfig();
-    showToast("Abrindo configuração de APIs externas.");
-  };
-  const disconnectPlatform = (_id: string) => {
-    openIntegrationsConfig();
+  const connectPlatform = async (
+    platform: Platform,
+    form: { account_label: string; partner_tag?: string; client_id?: string; client_secret?: string }
+  ) => {
+    const provider = PLATFORM_ID_TO_PROVIDER[platform.id];
+    if (!provider) {
+      showToast("Provedor ainda não suportado para conexão direta.");
+      return false;
+    }
+    const res = await saveMarketplaceIntegration({ provider, ...form });
+    if (!res.ok) {
+      showToast(res.error);
+      return false;
+    }
+    await reloadIntegrations();
     setModalPlatform(null);
-    showToast("Gerencie ou remova a conexão em APIs externas.");
+    showToast(`${platform.name} salva no backend!`);
+    return true;
   };
-  const syncPlatform = (_id: string) => {
-    openIntegrationsDashboard();
-    showToast("Abrindo Central de Integrações para sincronização.");
+  const disconnectPlatform = async (platform: Platform) => {
+    if (!platform.connectionId) {
+      setModalPlatform(null);
+      return;
+    }
+    const res = await deleteMarketplaceIntegration(platform.connectionId);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    await reloadIntegrations();
+    setModalPlatform(null);
+    showToast(`${platform.name} desconectada.`);
+  };
+  const syncPlatform = async (_platform: Platform) => {
+    const res = await syncMarketplaceCatalog();
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    await reloadIntegrations();
+    showToast(`${res.message} (${res.synced_count} produtos avaliados)`);
   };
 
   return (
@@ -304,7 +392,7 @@ function IntegrationsTab() {
         </div>
       )}
 
-      <AnimatePresence>{modalPlatform && (<IntegrationModal platform={modalPlatform} onClose={() => setModalPlatform(null)} onConnect={() => connectPlatform(modalPlatform.id)} onDisconnect={() => disconnectPlatform(modalPlatform.id)} onSync={() => syncPlatform(modalPlatform.id)} />)}</AnimatePresence>
+      <AnimatePresence>{modalPlatform && (<IntegrationModal platform={modalPlatform} onClose={() => setModalPlatform(null)} onConnect={(form) => connectPlatform(modalPlatform, form)} onDisconnect={() => disconnectPlatform(modalPlatform)} onSync={() => syncPlatform(modalPlatform)} />)}</AnimatePresence>
 
       <AnimatePresence>
         {toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-sm font-medium shadow-lg">{toast}</motion.div>)}
@@ -375,10 +463,41 @@ function StatusBadge({ status }: { status: IntegrationStatus }) {
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-medium whitespace-nowrap ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>;
 }
 
-function IntegrationModal({ platform, onClose, onConnect, onDisconnect, onSync }: { platform: Platform; onClose: () => void; onConnect: () => void; onDisconnect: () => void; onSync: () => void }) {
+function IntegrationModal({
+  platform,
+  onClose,
+  onConnect,
+  onDisconnect,
+  onSync,
+}: {
+  platform: Platform;
+  onClose: () => void;
+  onConnect: (form: { account_label: string; partner_tag?: string; client_id?: string; client_secret?: string }) => Promise<boolean>;
+  onDisconnect: () => Promise<void>;
+  onSync: () => Promise<void>;
+}) {
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [accountLabel, setAccountLabel] = useState(platform.accountLabel || "Conta principal");
+  const [partnerTag, setPartnerTag] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
   const isConnected = platform.status === "connected";
   const isDeveloping = platform.status === "developing";
+  const supportsDirect = Boolean(PLATFORM_ID_TO_PROVIDER[platform.id]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    await onConnect({
+      account_label: accountLabel.trim() || "Conta principal",
+      ...(partnerTag.trim() ? { partner_tag: partnerTag.trim(), affiliate_id: partnerTag.trim() } : {}),
+      ...(clientId.trim() ? { client_id: clientId.trim() } : {}),
+      ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
+    });
+    setSaving(false);
+  };
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
       <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }} onClick={(e) => e.stopPropagation()} className="w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl">
@@ -389,8 +508,9 @@ function IntegrationModal({ platform, onClose, onConnect, onDisconnect, onSync }
         </div>
         <div className="p-6 space-y-5">
           <div className="flex items-center justify-between"><span className="text-xs font-medium text-gray-600 dark:text-gray-400">Status da conexão</span><StatusBadge status={platform.status} /></div>
-          {isConnected && (
+          {(isConnected || platform.status === "pending") && (
             <div className="grid grid-cols-2 gap-3">
+              {platform.accountLabel && (<div className="rounded-md bg-gray-50 dark:bg-gray-800/50 px-3 py-2 col-span-2"><p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Conta vinculada</p><p className="text-xs font-medium text-gray-900 dark:text-gray-100 mt-0.5">{platform.accountLabel}</p></div>)}
               {platform.connectedAt && (<div className="rounded-md bg-gray-50 dark:bg-gray-800/50 px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Conectada em</p><p className="text-xs font-medium text-gray-900 dark:text-gray-100 mt-0.5">{formatDateTime(platform.connectedAt)}</p></div>)}
               {platform.lastSyncAt && (<div className="rounded-md bg-gray-50 dark:bg-gray-800/50 px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">Última sincronização</p><p className="text-xs font-medium text-gray-900 dark:text-gray-100 mt-0.5">{formatRelative(platform.lastSyncAt)}</p></div>)}
             </div>
@@ -401,25 +521,43 @@ function IntegrationModal({ platform, onClose, onConnect, onDisconnect, onSync }
               {platform.capabilities.map((c) => (<li key={c.key} className="flex items-center justify-between text-xs"><span className="text-gray-700 dark:text-gray-300">{CAPABILITY_LABELS[c.key]}</span><span className={`font-medium ${CAPABILITY_LEVEL_STYLES[c.level]}`}>{CAPABILITY_LEVEL_LABELS[c.level]}</span></li>))}
             </ul>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 pt-2">
-            {isConnected ? (
-              <>
-                <button onClick={onSync} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"><RefreshCw className="h-4 w-4" /> Sincronizar agora</button>
-                <button onClick={() => setConfirmDisconnect(true)} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-sm font-semibold transition-colors">Desconectar</button>
-              </>
-            ) : isDeveloping ? (
-              <div className="w-full text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 rounded-md px-3 py-3 text-center">Esta integração ainda está em desenvolvimento.</div>
-            ) : (
-              <button onClick={onConnect} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors"><ExternalLink className="h-4 w-4" /> Iniciar conexão</button>
-            )}
-          </div>
+          {isDeveloping || !supportsDirect ? (
+            <div className="w-full text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 rounded-md px-3 py-3 text-center">Esta integração ainda está em desenvolvimento.</div>
+          ) : (
+            <form onSubmit={handleSave} className="space-y-3 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">Credenciais da API / Afiliado</p>
+              <Field label="Rótulo da conta"><input type="text" value={accountLabel} onChange={(e) => setAccountLabel(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              <Field label={platform.id === "amazon" ? "Partner Tag (opcional)" : "ID de Afiliado / App (opcional)"}>
+                <input type="text" value={partnerTag} onChange={(e) => setPartnerTag(e.target.value)} placeholder={platform.id === "amazon" ? "sualoja-20" : "ID do afiliado"} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Client ID (opcional)"><input type="text" value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+                <Field label="Client Secret (opcional)"><input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder="••••••" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                <button type="submit" disabled={saving} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors">
+                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
+                  {isConnected ? "Atualizar credenciais" : "Salvar e conectar"}
+                </button>
+                {isConnected && (
+                  <>
+                    <button type="button" onClick={onSync} className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"><RefreshCw className="h-3.5 w-3.5" /> Sincronizar</button>
+                    <button type="button" onClick={() => setConfirmDisconnect(true)} className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-md border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-semibold">Desconectar</button>
+                  </>
+                )}
+              </div>
+              <button type="button" onClick={() => window.open(DJANGO_INTEGRATIONS_URL, "_blank", "noopener,noreferrer")} className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 pt-1">
+                <ExternalLink className="h-3 w-3" /> Configurar fluxo OAuth completo no painel Django
+              </button>
+            </form>
+          )}
         </div>
         <AnimatePresence>
           {confirmDisconnect && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setConfirmDisconnect(false)}>
               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-6 shadow-xl">
                 <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Desconectar {platform.name}?</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">A integração voltará ao estado "Desconectada".</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">A conexão será removida da sua conta.</p>
                 <div className="flex justify-end gap-2 mt-5">
                   <button onClick={() => setConfirmDisconnect(false)} className="px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-800 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Cancelar</button>
                   <button onClick={() => { setConfirmDisconnect(false); onDisconnect(); }} className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors">Desconectar</button>
@@ -466,6 +604,9 @@ function AccountTab() {
     email: cached?.email || cached?.username || "",
     telefone: cached?.telefone || "",
     nicho: cached?.nicho || "",
+    cidade: cached?.cidade || "",
+    estado: cached?.estado || "",
+    pais: cached?.pais || "Brasil",
   });
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -478,6 +619,9 @@ function AccountTab() {
         email: usuario.email || usuario.username || "",
         telefone: usuario.telefone || "",
         nicho: usuario.nicho || "",
+        cidade: usuario.cidade || "",
+        estado: usuario.estado || "",
+        pais: usuario.pais || "Brasil",
       });
     });
     return () => {
@@ -490,19 +634,29 @@ function AccountTab() {
       nome: prefs.displayName,
       telefone: prefs.telefone,
       nicho: prefs.nicho,
+      cidade: prefs.cidade,
+      estado: prefs.estado,
+      pais: prefs.pais,
     });
     setSaving(false);
-    setToast(res.ok ? "Perfil atualizado com sucesso!" : res.error);
+    setToast(res.ok ? "Perfil atualizado no banco de dados!" : res.error);
     window.setTimeout(() => setToast(null), 2600);
   };
   return (
     <div className="max-w-2xl">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Seus dados cadastrais e nicho de atuação exibidos no Scallora.</p></div>
+        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Seus dados cadastrais e nicho de atuação salvos no backend.</p></div>
         <Field label="Nome de exibição"><input type="text" value={prefs.displayName} onChange={(e) => setPrefs({ ...prefs, displayName: e.target.value })} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
         <Field label="E-mail"><input type="email" value={prefs.email} disabled className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/50 text-xs text-gray-500 cursor-not-allowed" /></Field>
-        <Field label="Nicho de atuação"><input type="text" value={prefs.nicho} onChange={(e) => setPrefs({ ...prefs, nicho: e.target.value })} placeholder="Ex: Casa e Cozinha, Tech, Moda" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
-        <Field label="Telefone / WhatsApp"><input type="text" value={prefs.telefone} onChange={(e) => setPrefs({ ...prefs, telefone: e.target.value })} placeholder="(11) 99999-9999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Nicho de atuação"><input type="text" value={prefs.nicho} onChange={(e) => setPrefs({ ...prefs, nicho: e.target.value })} placeholder="Ex: Casa e Cozinha, Tech, Moda" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+          <Field label="Telefone / WhatsApp"><input type="text" value={prefs.telefone} onChange={(e) => setPrefs({ ...prefs, telefone: e.target.value })} placeholder="(11) 99999-9999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Field label="Cidade"><input type="text" value={prefs.cidade ?? ""} onChange={(e) => setPrefs({ ...prefs, cidade: e.target.value })} placeholder="São Paulo" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+          <Field label="Estado"><input type="text" value={prefs.estado ?? ""} onChange={(e) => setPrefs({ ...prefs, estado: e.target.value })} placeholder="SP" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+          <Field label="País"><input type="text" value={prefs.pais ?? "Brasil"} onChange={(e) => setPrefs({ ...prefs, pais: e.target.value })} placeholder="Brasil" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
+        </div>
         <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar alterações"}</button></div>
       </div>
       <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
@@ -510,50 +664,233 @@ function AccountTab() {
   );
 }
 
-function PreferencesTab({ isDark, setIsDark }: { isDark: boolean; setIsDark: (v: boolean) => void }) {
-  const [prefs, setPrefs] = useState<GeneralPreferences>({ currency: "BRL", dateFormat: "DD/MM/YYYY", compactDashboard: false });
+function PreferencesTab({
+  isDark,
+  setIsDark,
+  loading,
+  serverPrefs,
+  onSaved,
+}: {
+  isDark: boolean;
+  setIsDark: (v: boolean) => void;
+  loading: boolean;
+  serverPrefs: BackendSettingsResponse["preferences"] | null;
+  onSaved: (next: BackendSettingsResponse) => void;
+}) {
+  const [timezone, setTimezone] = useState(serverPrefs?.timezone || "America/Sao_Paulo");
+  const [metaInv, setMetaInv] = useState(serverPrefs?.meta_investimento_mensal != null ? String(serverPrefs.meta_investimento_mensal) : "");
+  const [metaRet, setMetaRet] = useState(serverPrefs?.meta_retorno_mensal != null ? String(serverPrefs.meta_retorno_mensal) : "");
+  const [campanha, setCampanha] = useState(serverPrefs?.campanha_sazonal || "NENHUM");
+  const [turno, setTurno] = useState(serverPrefs?.turno_padrao || "");
+  const [cacheHours, setCacheHours] = useState(String(serverPrefs?.cache_retencao_hours ?? 120));
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const save = () => { setToast("Preferências salvas localmente."); window.setTimeout(() => setToast(null), 2400); };
+
+  useEffect(() => {
+    if (!serverPrefs) return;
+    setTimezone(serverPrefs.timezone || "America/Sao_Paulo");
+    setMetaInv(serverPrefs.meta_investimento_mensal != null ? String(serverPrefs.meta_investimento_mensal) : "");
+    setMetaRet(serverPrefs.meta_retorno_mensal != null ? String(serverPrefs.meta_retorno_mensal) : "");
+    setCampanha(serverPrefs.campanha_sazonal || "NENHUM");
+    setTurno(serverPrefs.turno_padrao || "");
+    setCacheHours(String(serverPrefs.cache_retencao_hours ?? 120));
+  }, [serverPrefs]);
+
+  const save = async () => {
+    setSaving(true);
+    const res = await updateBackendSettings({
+      preferences: {
+        theme_preference: isDark ? "dark" : "light",
+        timezone,
+        meta_investimento_mensal: metaInv ? Number(metaInv.replace(",", ".")) : null,
+        meta_retorno_mensal: metaRet ? Number(metaRet.replace(",", ".")) : null,
+        campanha_sazonal: campanha,
+        turno_padrao: turno,
+        cache_retencao_hours: Math.max(1, Number(cacheHours) || 120),
+      },
+    });
+    setSaving(false);
+    if (res.ok) {
+      onSaved(res.data);
+      setToast("Preferências e metas salvas no backend!");
+    } else {
+      setToast(res.error);
+    }
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
   return (
     <div className="max-w-2xl">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Preferências</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Ajuste como o Scallora exibe dados.</p></div>
-        <Field label="Tema">
-          <div className="flex items-center gap-2">
-            <button onClick={() => setIsDark(false)} className={`h-9 flex-1 inline-flex items-center justify-center gap-2 px-3 rounded-md border text-xs font-medium transition-colors ${!isDark ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}><Sun className="h-3.5 w-3.5" /> Claro</button>
-            <button onClick={() => setIsDark(true)} className={`h-9 flex-1 inline-flex items-center justify-center gap-2 px-3 rounded-md border text-xs font-medium transition-colors ${isDark ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}><Moon className="h-3.5 w-3.5" /> Escuro</button>
-          </div>
-        </Field>
-        <Field label="Moeda">
-          <select value={prefs.currency} onChange={(e) => setPrefs({ ...prefs, currency: e.target.value as any })} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
-            <option value="BRL">Real brasileiro (BRL)</option><option value="USD">Dólar americano (USD)</option><option value="EUR">Euro (EUR)</option>
-          </select>
-        </Field>
-        <div className="flex justify-end pt-2"><button onClick={save} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs">Salvar preferências</button></div>
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Preferências e Metas</h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Configurações de tema, fuso horário e metas mensais usadas no termômetro financeiro.</p>
+        </div>
+        {loading && !serverPrefs ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="h-9 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse" />)}</div>
+        ) : (
+          <>
+            <Field label="Tema">
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setIsDark(false)} className={`h-9 flex-1 inline-flex items-center justify-center gap-2 px-3 rounded-md border text-xs font-medium transition-colors ${!isDark ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}><Sun className="h-3.5 w-3.5" /> Claro</button>
+                <button type="button" onClick={() => setIsDark(true)} className={`h-9 flex-1 inline-flex items-center justify-center gap-2 px-3 rounded-md border text-xs font-medium transition-colors ${isDark ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}><Moon className="h-3.5 w-3.5" /> Escuro</button>
+              </div>
+            </Field>
+            <Field label="Fuso horário (IANA)">
+              <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="America/Sao_Paulo">Brasília (America/Sao_Paulo)</option>
+                <option value="America/Manaus">Manaus (America/Manaus)</option>
+                <option value="America/Fortaleza">Fortaleza (America/Fortaleza)</option>
+                <option value="America/Recife">Recife (America/Recife)</option>
+                <option value="UTC">UTC</option>
+              </select>
+            </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Meta de investimento mensal (R$)"><input type="number" step="0.01" min="0" value={metaInv} onChange={(e) => setMetaInv(e.target.value)} placeholder="Ex: 1500.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              <Field label="Meta de retorno mensal (R$)"><input type="number" step="0.01" min="0" value={metaRet} onChange={(e) => setMetaRet(e.target.value)} placeholder="Ex: 5000.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Field label="Campanha sazonal"><input type="text" value={campanha} onChange={(e) => setCampanha(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              <Field label="Turno padrão">
+                <select value={turno} onChange={(e) => setTurno(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                  <option value="">Automático</option>
+                  <option value="MANHA">Manhã</option>
+                  <option value="ALMOCO">Almoço</option>
+                  <option value="TARDE">Tarde</option>
+                  <option value="NOITE">Noite</option>
+                  <option value="RELAMPAGO">Relâmpago</option>
+                </select>
+              </Field>
+              <Field label="Cache de ofertas (horas)"><input type="number" min="1" value={cacheHours} onChange={(e) => setCacheHours(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+            </div>
+            <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar preferências"}</button></div>
+          </>
+        )}
       </div>
       <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
     </div>
   );
 }
 
-function NotificationsTab() {
-  const [prefs, setPrefs] = useState<NotificationPreferences>({ newConversions: true, syncFailures: true, financialGoals: false, productUpdates: true });
+function NotificationsTab({
+  loading,
+  serverNotifs,
+  onSaved,
+}: {
+  loading: boolean;
+  serverNotifs: BackendSettingsResponse["notifications"] | null;
+  onSaved: (next: BackendSettingsResponse) => void;
+}) {
+  const [tgAtivo, setTgAtivo] = useState(false);
+  const [tgDestino, setTgDestino] = useState("");
+  const [tgToken, setTgToken] = useState("");
+  const [waAtivo, setWaAtivo] = useState(false);
+  const [waDestino, setWaDestino] = useState("");
+  const [waEndpoint, setWaEndpoint] = useState("");
+  const [waToken, setWaToken] = useState("");
+  const [autoPublicar, setAutoPublicar] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const save = () => { setToast("Preferências salvas localmente."); window.setTimeout(() => setToast(null), 2400); };
-  const toggles: { key: keyof NotificationPreferences; label: string; hint: string }[] = [
-    { key: "newConversions", label: "Novas conversões", hint: "Avisos quando uma conversão for registrada." },
-    { key: "syncFailures", label: "Falhas de sincronização", hint: "Avisos quando uma integração falhar ao sincronizar." },
-    { key: "financialGoals", label: "Metas financeiras", hint: "Alertas quando você atingir (ou ficar perto) de uma meta." },
-    { key: "productUpdates", label: "Atualizações importantes", hint: "Novidades do Scallora e mudanças de recursos." },
-  ];
+
+  useEffect(() => {
+    if (!serverNotifs) return;
+    setTgAtivo(serverNotifs.telegram.ativo);
+    setTgDestino(serverNotifs.telegram.destino);
+    setWaAtivo(serverNotifs.whatsapp.ativo);
+    setWaDestino(serverNotifs.whatsapp.destino);
+    setWaEndpoint(serverNotifs.whatsapp.endpoint || "");
+    setAutoPublicar(serverNotifs.auto_publicar_ofertas);
+  }, [serverNotifs]);
+
+  const save = async () => {
+    setSaving(true);
+    const canais: string[] = [];
+    if (tgAtivo) canais.push("TELEGRAM");
+    if (waAtivo) canais.push("WHATSAPP");
+    const res = await updateBackendSettings({
+      notifications: {
+        auto_publicar_ofertas: autoPublicar,
+        canais_automaticos: canais,
+        telegram: { ativo: tgAtivo, destino: tgDestino, ...(tgToken.trim() ? { token: tgToken.trim() } : {}) },
+        whatsapp: { ativo: waAtivo, destino: waDestino, endpoint: waEndpoint, ...(waToken.trim() ? { token: waToken.trim() } : {}) },
+      },
+    });
+    setSaving(false);
+    if (res.ok) {
+      setTgToken("");
+      setWaToken("");
+      onSaved(res.data);
+      setToast("Canais e notificações salvos no backend!");
+    } else {
+      setToast(res.error);
+    }
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl space-y-6">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Notificações</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Escolha quais avisos deseja receber.</p></div>
-        <div className="divide-y divide-gray-100 dark:divide-gray-800">
-          {toggles.map((t) => (<div key={t.key} className="py-3 flex items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-medium text-gray-900 dark:text-gray-100">{t.label}</p><p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t.hint}</p></div><Switch checked={prefs[t.key]} onChange={(v) => setPrefs({ ...prefs, [t.key]: v })} /></div>))}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Canais de Divulgação e Alertas</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Configure Telegram, WhatsApp e publicação automática sincronizados com o Django.</p>
+          </div>
+          {serverNotifs && serverNotifs.unread_notifications > 0 && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-[11px] font-semibold">
+              {serverNotifs.unread_notifications} não lidas
+            </span>
+          )}
         </div>
-        <div className="flex justify-end pt-2"><button onClick={save} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs">Salvar preferências</button></div>
+
+        {loading && !serverNotifs ? (
+          <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="h-9 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse" />)}</div>
+        ) : (
+          <>
+            <div className="py-2 flex items-start justify-between gap-4 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Publicar ofertas automaticamente</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dispara ofertas coletadas automaticamente para os canais ativos abaixo.</p>
+              </div>
+              <Switch checked={autoPublicar} onChange={setAutoPublicar} />
+            </div>
+
+            <div className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Telegram</span>
+                <Switch checked={tgAtivo} onChange={setTgAtivo} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Chat ID / Canal"><input type="text" value={tgDestino} onChange={(e) => setTgDestino(e.target.value)} placeholder="-1001234567890" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+                <Field label={serverNotifs?.telegram.token_salvo ? "Token do Bot (salvo — digite para trocar)" : "Token do Bot"}><input type="password" value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="123456:ABC-DEF..." className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">WhatsApp</span>
+                <Switch checked={waAtivo} onChange={setWaAtivo} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Destino (Grupo/Número)"><input type="text" value={waDestino} onChange={(e) => setWaDestino(e.target.value)} placeholder="5511999999999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+                <Field label={serverNotifs?.whatsapp.token_salvo ? "Token da API (salvo — digite para trocar)" : "Token da API"}><input type="password" value={waToken} onChange={(e) => setWaToken(e.target.value)} placeholder="••••••" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+              </div>
+              <Field label="Endpoint da API"><input type="url" value={waEndpoint} onChange={(e) => setWaEndpoint(e.target.value)} placeholder="https://api.seuservico.com/send" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
+            </div>
+
+            {serverNotifs && serverNotifs.recent_alerts.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">Alertas ativos do sistema</p>
+                {serverNotifs.recent_alerts.map((a) => (
+                  <div key={a.id} className="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                    <span className="font-semibold">{a.titulo}:</span> {a.mensagem}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar canais"}</button></div>
+          </>
+        )}
       </div>
       <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
     </div>
@@ -562,23 +899,111 @@ function NotificationsTab() {
 
 function Switch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"}`}>
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"}`}>
       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0.5"}`} />
     </button>
   );
 }
 
-function SecurityTab() {
+function SecurityTab({
+  loading,
+  security,
+  onUpdated,
+}: {
+  loading: boolean;
+  security: BackendSettingsResponse["security"] | null;
+  onUpdated: (next: BackendSettingsResponse) => void;
+}) {
+  const [revokingId, setRevokingId] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const djangoSecurityUrl = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/perfil/seguranca/`;
+
+  const handleRevoke = async (deviceId: number) => {
+    setRevokingId(deviceId);
+    const res = await revokeTrustedDevice(deviceId);
+    setRevokingId(null);
+    if (res.ok) {
+      onUpdated(res.data);
+      setToast("Dispositivo revogado com sucesso.");
+    } else {
+      setToast(res.error);
+    }
+    window.setTimeout(() => setToast(null), 2600);
+  };
+
   return (
     <div className="max-w-2xl space-y-6">
-      <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-3">
-        <div className="flex items-center gap-2"><Shield className="h-5 w-5 text-blue-500" /><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Segurança</h2></div>
-        <p className="text-xs text-gray-500 dark:text-gray-400">Orientações e informações sobre autenticação, sessões e conexões externas.</p>
-        <div className="flex items-start gap-2 text-xs rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3 py-2.5 mt-2">
-          <Info className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
-          <p className="text-blue-700 dark:text-blue-300">O gerenciamento real de sessões, tokens e permissões será implementado no backend Django.</p>
+      <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-blue-500" />
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Segurança e Sessões</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Status em tempo real da proteção da sua conta no backend Django.</p>
+            </div>
+          </div>
+          {security && (
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ${security.totp_enabled ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400" : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400"}`}>
+              <KeyRound className="h-3.5 w-3.5" />
+              {security.totp_enabled ? "2FA (TOTP) ativo" : "2FA não configurado"}
+            </span>
+          )}
         </div>
+
+        {loading && !security ? (
+          <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="h-10 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse" />)}</div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/50 px-4 py-3 text-xs">
+              <span className="text-gray-600 dark:text-gray-400">Versão de segurança de tokens: <strong className="text-gray-900 dark:text-gray-100">v{security?.security_version ?? 0}</strong></span>
+              <button type="button" onClick={() => window.open(djangoSecurityUrl, "_blank", "noopener,noreferrer")} className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold hover:underline">
+                <ExternalLink className="h-3.5 w-3.5" /> Configurar 2FA no Django
+              </button>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Dispositivos confiáveis ({security?.trusted_devices.length ?? 0})</h3>
+              {!security || security.trusted_devices.length === 0 ? (
+                <p className="text-xs text-gray-500 dark:text-gray-400 py-2">Nenhum dispositivo confiável ativo registrado.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-800 rounded-md border border-gray-200 dark:border-gray-800">
+                  {security.trusted_devices.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Smartphone className="h-4 w-4 text-gray-400 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">{d.label} ({d.device_type})</p>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400">Último uso: {d.last_used_at ? formatDateTime(d.last_used_at) : "—"}</p>
+                        </div>
+                      </div>
+                      <button type="button" disabled={revokingId === d.id} onClick={() => handleRevoke(d.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-medium">
+                        <Trash2 className="h-3 w-3" /> {revokingId === d.id ? "Revogando..." : "Revogar"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">Eventos recentes de segurança</h3>
+              {!security || security.recent_events.length === 0 ? (
+                <p className="text-xs text-gray-500 dark:text-gray-400 py-2">Nenhum evento de segurança registrado ainda.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-800 rounded-md border border-gray-200 dark:border-gray-800">
+                  {security.recent_events.slice(0, 8).map((ev) => (
+                    <li key={ev.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                      <span className="font-medium text-gray-800 dark:text-gray-200">{ev.label}</span>
+                      <span className="text-[11px] text-gray-500 dark:text-gray-400">{ev.created_at ? formatDateTime(ev.created_at) : "—"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )}
       </div>
+      <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
     </div>
   );
 }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from urllib.parse import urlparse
@@ -529,42 +530,81 @@ def desktop_execution_finish(request, execution_id):
     return JsonResponse({"sucesso": True, "execucao": _execucao_json(execution)})
 
 
+def _is_serverless() -> bool:
+    return os.environ.get("VERCEL", "").strip() == "1"
+
+
+def _magalu_collector():
+    try:
+        from magalu_bot.controlador import controlador_bot
+        return controlador_bot
+    except Exception:
+        return None
+
+
 def _active_collector_for_user(user):
-    from magalu_bot.controlador import controlador_bot
+    controlador_bot = _magalu_collector()
     from .ml_controlador import controlador_ml
     if controlador_ml.esta_executando() and controlador_ml.owner_id == user.pk:
         return controlador_ml
-    if controlador_bot.esta_executando() and controlador_bot.owner_id == user.pk:
+    if controlador_bot is not None and controlador_bot.esta_executando() and controlador_bot.owner_id == user.pk:
         return controlador_bot
     return None
 
 
+def _recover_orphaned_execution(last):
+    active_states = {"INICIANDO", "VERIFICANDO_LOGIN", "AGUARDANDO_LOGIN", "LOGADO", "EXECUTANDO", "PAUSADO", "PARANDO"}
+    if not last or last.estado not in active_states:
+        return last
+    age = (timezone.now() - last.inicio).total_seconds() if last.inicio else 999
+    if not (_is_serverless() or age > 90):
+        return last
+    last.estado = "ERRO"
+    if not last.erro:
+        last.erro = "Execução interrompida antes da conclusão no servidor."
+    last.fim = last.fim or timezone.now()
+    last.save(update_fields=["estado", "erro", "fim"])
+    LogExecucao.objects.create(execucao=last, nivel="ERROR", mensagem=last.erro[:2000])
+    return last
+
+
 def _magalu_status(user):
-    from magalu_bot.controlador import controlador_bot
+    controlador_bot = _magalu_collector()
     from .ml_controlador import controlador_ml
 
     ativo = _active_collector_for_user(user)
     if ativo is not None:
         return ativo.status()
 
-    magalu_ocupado = controlador_bot.esta_executando() and controlador_bot.owner_id not in (None, user.pk)
+    magalu_ocupado = bool(
+        controlador_bot is not None
+        and controlador_bot.esta_executando()
+        and controlador_bot.owner_id not in (None, user.pk)
+    )
     ml_ocupado = controlador_ml.esta_executando() and controlador_ml.owner_id not in (None, user.pk)
     if magalu_ocupado and ml_ocupado:
         return {"sucesso": True, "executando": True, "estado": "ocupado", "status": "ocupado", "execucao_id": None, "progresso": {"processados": 0, "links": 0, "total": 0}}
 
     if controlador_ml.owner_id == user.pk and controlador_ml.execucao_id:
         return controlador_ml.status()
-    if controlador_bot.owner_id in (None, user.pk):
+    if controlador_bot is not None and controlador_bot.owner_id in (None, user.pk):
         status = controlador_bot.status()
         if status.get("execucao_id"):
             return status
 
-    last = Execucao.objects.filter(owner=user).first()
+    last = _recover_orphaned_execution(Execucao.objects.filter(owner=user).first())
     if last:
+        is_ml = last.logs.filter(mensagem__icontains="Mercado Livre").exists()
         return {
-            "sucesso": True, "executando": False, "estado": last.estado.lower(),
-            "status": last.estado.lower(), "erro": last.erro or "",
-            "execucao_id": last.pk, "categorias": last.categorias or [],
+            "sucesso": True,
+            "executando": False,
+            "marketplace": "mercadolivre" if is_ml else "magalu",
+            "estado": last.estado.lower(),
+            "status": last.estado.lower(),
+            "erro": last.erro or "",
+            "execucao_id": last.pk,
+            "inicio": last.inicio.isoformat() if last.inicio else None,
+            "categorias": last.categorias or [],
             "keywords": last.keywords or [],
             "progresso": {"processados": last.produtos_processados, "links": last.links_obtidos, "total": last.produtos_total},
         }
@@ -625,9 +665,29 @@ def desktop_magalu_start(request):
     if not categories and not keywords:
         return _error("Selecione ao menos uma categoria ou palavra-chave.")
 
-    from magalu_bot.controlador import controlador_bot
     from .ml_controlador import controlador_ml
-    controlador = controlador_ml if marketplace == "mercadolivre" else controlador_bot
+    controlador_bot = _magalu_collector()
+
+    if marketplace == "magalu":
+        if _is_serverless() or controlador_bot is None:
+            return _error(
+                "A coleta automática da Magazine Luiza requer Google Chrome local para gerar links no MagazineVocê e não pode rodar no servidor web. Use o Mercado Livre na web ou execute o coletor localmente.",
+                422,
+                codigo="chrome_unavailable",
+            )
+        try:
+            from magalu_bot.bot import localizar_chrome
+            if not localizar_chrome():
+                return _error(
+                    "Google Chrome não encontrado no servidor para executar a coleta da Magazine Luiza. Utilize o Mercado Livre ou configure o Chrome local.",
+                    422,
+                    codigo="chrome_unavailable",
+                )
+        except Exception:
+            pass
+        controlador = controlador_bot
+    else:
+        controlador = controlador_ml
 
     if controlador.esta_executando():
         return _error("O coletor está ocupado ou já está em execução.", 409)
@@ -639,13 +699,17 @@ def desktop_magalu_start(request):
         garantir_registros_keywords(request.desktop_user, missing)
         return _error("Configure um template para as palavras-chave antes de iniciar.", 422, keywords_sem_template=missing)
 
-    started = controlador.iniciar(
-        categorias_selecionadas=categories,
-        keywords=keywords,
-        categorias_loop=categories_loop,
-        keywords_loop=keywords_loop,
-        owner_id=request.desktop_user.pk,
-    )
+    start_kwargs = {
+        "categorias_selecionadas": categories,
+        "keywords": keywords,
+        "categorias_loop": categories_loop,
+        "keywords_loop": keywords_loop,
+        "owner_id": request.desktop_user.pk,
+    }
+    if marketplace == "mercadolivre" and _is_serverless():
+        start_kwargs["run_sync"] = True
+
+    started = controlador.iniciar(**start_kwargs)
     if not started:
         return _error(f"Não foi possível iniciar o coletor ({marketplace}).", 409)
     return JsonResponse({"sucesso": True, "status": controlador.status(), "avisos": _channel_warnings(request.desktop_user)})

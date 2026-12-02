@@ -116,7 +116,11 @@ export async function fetchCategories(): Promise<Category[]> {
 export async function createCategory(input: NewCategoryInput): Promise<Category | null> {
   const res = await djangoRequest<any>("/api/desktop/categories/", {
     method: "POST",
-    body: { chave: input.name, chamadas: [], divulgar_sem_template: true },
+    body: {
+      chave: input.name,
+      chamadas: Array.isArray(input.keywords) ? input.keywords : [],
+      divulgar_sem_template: true,
+    },
   });
   if (!res.ok) return null;
   return { id: String(res.data.id), name: String(res.data.name ?? input.name), isNative: false, loop: false, keywords: input.keywords };

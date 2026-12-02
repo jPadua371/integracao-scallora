@@ -54,6 +54,8 @@ export interface Platform {
   status: IntegrationStatus;
   connectedAt?: string;
   lastSyncAt?: string;
+  connectionId?: number;
+  accountLabel?: string;
   capabilities: PlatformCapability[];
 }
 
@@ -68,6 +70,9 @@ export interface AccountPreferences {
   email: string;
   telefone: string;
   nicho: string;
+  cidade?: string;
+  estado?: string;
+  pais?: string;
 }
 
 export interface GeneralPreferences {

@@ -98,9 +98,9 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
   }, []);
 
   const reload = useCallback(async () => {
-    if (!getToken()) { navigate("/", { replace: true }); return; }
+    if (!getToken()) { navigate("/login", { replace: true }); return; }
     const [m, c, s] = await Promise.all([fetchMarketplaces(), fetchCategories(), fetchCollectionState()]);
-    if (!getToken()) { navigate("/", { replace: true }); return; } // token expirado (401)
+    if (!getToken()) { navigate("/login", { replace: true }); return; } // token expirado (401)
     if (m.length) {
       setMarketplaces(
         m.map((item) =>
@@ -152,7 +152,7 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
       setWarnings(res.warnings);
       setLogs(await fetchCollectionLogs(res.state.executionId));
     } else {
-      if (!getToken()) { navigate("/", { replace: true }); return; }
+      if (!getToken()) { navigate("/login", { replace: true }); return; }
       setState((prev) => ({ ...prev, status: rollback, error: res.error }));
     }
   };

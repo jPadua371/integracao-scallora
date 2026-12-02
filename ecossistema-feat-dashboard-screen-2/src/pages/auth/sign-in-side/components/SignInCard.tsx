@@ -14,7 +14,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import ForgotPassword from './ForgotPassword';
-import { GoogleIcon } from './CustomIcons';
+import { GoogleIcon, ScalloraIcon } from './CustomIcons';
 import { login } from '../../../../services/authApi';
 
 const Card = styled(MuiCard)(({ theme }) => ({
@@ -24,14 +24,20 @@ const Card = styled(MuiCard)(({ theme }) => ({
   width: '100%',
   padding: theme.spacing(4),
   gap: theme.spacing(2),
+  borderRadius: '16px',
+  border: '1px solid',
+  borderColor: theme.palette.divider,
+  backgroundColor: 'rgba(255, 255, 255, 0.92)',
+  backdropFilter: 'blur(16px)',
   boxShadow:
-    'hsla(312, 56%, 2%, 0.05) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.05) 0px 15px 35px -5px',
+    '0 10px 30px -10px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(37, 99, 235, 0.08)',
   [theme.breakpoints.up('sm')]: {
     width: '450px',
   },
   ...theme.applyStyles('dark', {
+    backgroundColor: 'rgba(15, 23, 42, 0.78)',
     boxShadow:
-      'hsla(220, 30%, 5%, 0.5) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.08) 0px 15px 35px -5px',
+      '0 20px 45px -15px rgba(2, 6, 23, 0.8), 0 0 0 1px rgba(59, 130, 246, 0.12)',
   }),
 }));
 
@@ -118,26 +124,31 @@ export default function SignInCard() {
 
   return (
     <Card variant="outlined">
-      <Box sx={{ display: { xs: 'flex', md: 'none' } }}>
+      <Box sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center', gap: 1 }}>
+        <ScalloraIcon />
         <Typography
-          component="h1"
+          component="span"
           variant="h5"
-          sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}
+          sx={{ fontWeight: 800, letterSpacing: '-0.025em' }}
         >
-          S
-          <Box component="span" sx={{ color: '#ffffff' }}>
-            ca
+          Sca
+          <Box component="span" sx={{ color: 'primary.main' }}>
+            llora
           </Box>
-          llora
         </Typography>
       </Box>
-      <Typography
-        component="h1"
-        variant="h4"
-        sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
-      >
-        Entrar
-      </Typography>
+      <Box>
+        <Typography
+          component="h1"
+          variant="h4"
+          sx={{ width: '100%', fontSize: 'clamp(1.75rem, 6vw, 2.05rem)', fontWeight: 700, letterSpacing: '-0.02em' }}
+        >
+          Entrar
+        </Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+          Acesse sua conta para gerenciar coletas, catálogo e métricas.
+        </Typography>
+      </Box>
       {locationState?.registered && (
         <Alert severity="success" variant="outlined">
           Conta criada com sucesso! Faça login para acessar seu dashboard.
@@ -206,32 +217,50 @@ export default function SignInCard() {
             {loginError}
           </Typography>
         )}
-        <Button type="submit" fullWidth variant="contained" disabled={submitting}>
-          {submitting ? 'Entrando...' : 'Entrar'}
+        <Button
+          type="submit"
+          fullWidth
+          variant="contained"
+          size="large"
+          disabled={submitting}
+          sx={{
+            mt: 0.5,
+            py: 1.25,
+            fontWeight: 600,
+            borderRadius: '10px',
+            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+            boxShadow: '0 6px 18px -6px rgba(37, 99, 235, 0.55)',
+            '&:hover': {
+              background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%)',
+            },
+          }}
+        >
+          {submitting ? 'Entrando...' : 'Entrar no painel'}
         </Button>
-        <Typography sx={{ textAlign: 'center' }}>
+        <Typography sx={{ textAlign: 'center', fontSize: '0.875rem', color: 'text.secondary' }}>
           Não tem uma conta?{' '}
           <span>
             <Link
               component={RouterLink}
               to="/sign-up"
               variant="body2"
-              sx={{ alignSelf: 'center' }}
+              sx={{ alignSelf: 'center', fontWeight: 600 }}
             >
               Cadastre-se
             </Link>
           </span>
         </Typography>
       </Box>
-      <Divider>ou</Divider>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Divider sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>ou</Divider>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Button
           fullWidth
           variant="outlined"
-          onClick={() => alert('Sign in with Google')}
+          onClick={() => setLoginError('Login com Google será habilitado em breve. Use seu e-mail e senha.')}
           startIcon={<GoogleIcon />}
+          sx={{ borderRadius: '10px', py: 1 }}
         >
-          Entrar com google
+          Entrar com Google
         </Button>
       </Box>
     </Card>

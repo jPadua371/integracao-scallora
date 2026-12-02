@@ -181,3 +181,101 @@ class ApiCorsTests(TestCase):
         mw, rf = self._client_with(["https://app.example.com"])
         self.assertNotIn("Access-Control-Allow-Origin", mw(rf.get("/api/desktop/me/", HTTP_ORIGIN="https://evil.example")))
         self.assertNotIn("Access-Control-Allow-Origin", mw(rf.get("/home/", HTTP_ORIGIN="https://app.example.com")))
+
+
+class FrontendSettingsAndIntegrationsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="cfg@example.com", email="cfg@example.com", password="SenhaForte#2026x")
+        self.token = _token_for(self.user)
+        self.auth = {"HTTP_AUTHORIZATION": f"Bearer {self.token}"}
+
+    def test_settings_get_patch_and_revoke_device(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import TrustedDevice
+
+        res = self.client.get("/api/desktop/settings/", **self.auth)
+        self.assertEqual(res.status_code, 200, res.content)
+        body = res.json()
+        self.assertIn("preferences", body)
+        self.assertIn("notifications", body)
+        self.assertIn("security", body)
+
+        patch = self.client.patch(
+            "/api/desktop/settings/",
+            data=json.dumps({
+                "preferences": {
+                    "theme_preference": "dark",
+                    "timezone": "America/Manaus",
+                    "meta_investimento_mensal": 1200.50,
+                    "meta_retorno_mensal": 4500.00,
+                    "turno_padrao": "NOITE",
+                },
+                "notifications": {
+                    "auto_publicar_ofertas": True,
+                    "canais_automaticos": ["TELEGRAM"],
+                    "telegram": {"ativo": True, "destino": "-100999", "token": "123:abc"},
+                },
+            }),
+            content_type="application/json",
+            **self.auth,
+        )
+        self.assertEqual(patch.status_code, 200, patch.content)
+        updated = patch.json()
+        self.assertEqual(updated["preferences"]["theme_preference"], "dark")
+        self.assertEqual(updated["preferences"]["timezone"], "America/Manaus")
+        self.assertEqual(updated["preferences"]["meta_retorno_mensal"], 4500.0)
+        self.assertTrue(updated["notifications"]["telegram"]["ativo"])
+        self.assertTrue(updated["notifications"]["telegram"]["token_salvo"])
+        self.assertTrue(updated["notifications"]["auto_publicar_ofertas"])
+
+        dev = TrustedDevice.objects.create(
+            owner=self.user, label="Meu PC", token_hash="h" * 64,
+            expires_at=timezone.now() + timedelta(days=10),
+        )
+        rev = post(self.client, f"/api/desktop/settings/devices/{dev.pk}/revoke/", token=self.token)
+        self.assertEqual(rev.status_code, 200)
+        self.assertEqual(rev.json()["security"]["trusted_devices"], [])
+
+    @override_settings(CREDENTIAL_ENCRYPTION_KEY="test-master-key-scallora")
+    def test_integrations_create_and_delete(self):
+        created = post(self.client, "/api/desktop/integrations/", {
+            "provider": "amazon",
+            "account_label": "Amazon BR",
+            "partner_tag": "minhatag-20",
+        }, self.token)
+        self.assertEqual(created.status_code, 201, created.content)
+        conn_id = created.json()["connection"]["id"]
+        listed = self.client.get("/api/desktop/integrations/", **self.auth).json()
+        self.assertEqual([c["id"] for c in listed["connections"]], [conn_id])
+
+        deleted = self.client.delete(f"/api/desktop/integrations/{conn_id}/", **self.auth)
+        self.assertEqual(deleted.status_code, 200)
+        listed_after = self.client.get("/api/desktop/integrations/", **self.auth).json()
+        self.assertEqual(listed_after["connections"], [])
+
+    def test_serverless_collection_guards_and_ml_antibot_report(self):
+        from unittest.mock import MagicMock, patch
+        from .models import Execucao
+
+        with patch.dict("os.environ", {"VERCEL": "1"}):
+            mag = post(self.client, "/api/desktop/magalu/start/", {
+                "marketplace": "magalu", "categorias": ["cozinha"],
+            }, self.token)
+            self.assertEqual(mag.status_code, 422)
+            self.assertEqual(mag.json().get("codigo"), "chrome_unavailable")
+
+            orphan = Execucao.objects.create(owner=self.user, estado="EXECUTANDO", categorias=["cozinha"])
+            st = self.client.get("/api/desktop/magalu/status/", **self.auth)
+            self.assertEqual(st.status_code, 200)
+            self.assertEqual(st.json()["estado"], "erro")
+            orphan.refresh_from_db()
+            self.assertEqual(orphan.estado, "ERRO")
+
+            fake_resp = MagicMock(status_code=200, text="<html>suspicious-traffic-frontend</html>")
+            with patch("core.ml_controlador.requests.Session.get", return_value=fake_resp):
+                ml = post(self.client, "/api/desktop/magalu/start/", {
+                    "marketplace": "mercadolivre", "categorias": ["cozinha"],
+                }, self.token)
+                self.assertEqual(ml.status_code, 200, ml.content)
+                self.assertEqual(ml.json()["status"]["estado"], "erro")

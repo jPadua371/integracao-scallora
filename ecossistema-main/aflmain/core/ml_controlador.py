@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -14,6 +15,61 @@ from django.utils.text import slugify
 
 from .data_provenance import build_deduplication_key, record_provenance
 from .models import Afiliado, Execucao, HistoricoPreco, LogExecucao, Produto
+
+
+def _parse_api_price(value) -> Decimal | None:
+    if value is None or value == "":
+        return None
+    try:
+        return Decimal(str(value)).quantize(Decimal("0.01"))
+    except Exception:
+        return None
+
+
+def _buscar_via_api_oauth(sessao: requests.Session, termo: str, owner_id: int | None) -> list[dict] | None:
+    if not owner_id:
+        return None
+    try:
+        from integrations.models import MarketplaceConnection
+        conn = MarketplaceConnection.objects.filter(
+            user_id=owner_id,
+            provider="mercado_livre",
+            status="connected",
+            is_active=True,
+        ).first()
+        token = conn.get_access_token() if conn else ""
+    except Exception:
+        return None
+    if not token:
+        return None
+
+    resp = sessao.get(
+        "https://api.mercadolibre.com/sites/MLB/search",
+        params={"q": termo, "limit": 15},
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=20,
+    )
+    if resp.status_code != 200:
+        return None
+    payload = resp.json() if resp.content else {}
+    resultados = []
+    for item in payload.get("results") or []:
+        url = (item.get("permalink") or "").split("#")[0].split("?")[0].strip()
+        titulo = (item.get("title") or "").strip()
+        if not url or not titulo:
+            continue
+        thumb = (item.get("thumbnail") or "").strip()
+        if thumb.startswith("http://"):
+            thumb = "https://" + thumb[len("http://"):]
+        thumb = re.sub(r"-[IVSTN]\.(jpg|jpeg|png|webp)(\?.*)?$", r"-O.\1\2", thumb, flags=re.IGNORECASE)
+        resultados.append({
+            "titulo": titulo,
+            "url": url,
+            "preco_atual": _parse_api_price(item.get("price")),
+            "preco_anterior": _parse_api_price(item.get("original_price")),
+            "imagem_url": thumb,
+        })
+    return resultados
 
 
 def _parse_preco(fracao: str, centavos: str = "00") -> Decimal | None:
@@ -181,6 +237,7 @@ class ControladorMercadoLivre:
         categorias_loop: list[str] | None = None,
         keywords_loop: list[str] | None = None,
         owner_id: int | None = None,
+        run_sync: bool = False,
     ) -> bool:
         with self._lock:
             if self.esta_executando():
@@ -213,16 +270,22 @@ class ControladorMercadoLivre:
                 mensagem="Coleta web do Mercado Livre iniciada.",
             )
 
+            args = (
+                execucao.pk,
+                owner_id,
+                list(categorias_selecionadas),
+                list(keywords),
+                [] if run_sync else list(categorias_loop or []),
+                [] if run_sync else list(keywords_loop or []),
+                run_sync,
+            )
+            if run_sync:
+                self._executar(*args)
+                return True
+
             self._thread = threading.Thread(
                 target=self._executar,
-                args=(
-                    execucao.pk,
-                    owner_id,
-                    list(categorias_selecionadas),
-                    list(keywords),
-                    list(categorias_loop or []),
-                    list(keywords_loop or []),
-                ),
+                args=args,
                 daemon=True,
             )
             self._thread.start()
@@ -263,15 +326,19 @@ class ControladorMercadoLivre:
         keywords: list[str],
         categorias_loop: list[str],
         keywords_loop: list[str],
+        run_sync: bool = False,
     ):
-        close_old_connections()
+        if not run_sync:
+            close_old_connections()
         execucao = Execucao.objects.get(pk=execucao_id)
         self._estado = "executando"
 
         def _log(msg: str, nivel: str = "INFO"):
             LogExecucao.objects.create(execucao=execucao, nivel=nivel, mensagem=msg[:2000])
 
-        loop_ativo = bool(categorias_loop or keywords_loop)
+        loop_ativo = bool(categorias_loop or keywords_loop) and not run_sync
+        started_at = time.monotonic()
+        bloqueios = 0
         sessao = requests.Session()
         sessao.headers.update({
             "User-Agent": (
@@ -289,23 +356,36 @@ class ControladorMercadoLivre:
                 for categoria_nome, termo in termos:
                     if not self._aguardar_se_pausado():
                         break
+                    if run_sync and (time.monotonic() - started_at) > 18.0:
+                        _log("Tempo limite da coleta síncrona atingido; resultados parciais salvos.", "WARNING")
+                        break
 
                     _log(f"Buscando '{termo}' no Mercado Livre...")
-                    slug = quote(termo.strip().replace(" ", "-"))
-                    url_busca = f"https://lista.mercadolivre.com.br/{slug}"
-
-                    try:
-                        resp = sessao.get(url_busca, timeout=25)
-                        if resp.status_code != 200:
-                            _log(f"Resposta HTTP {resp.status_code} ao buscar '{termo}'.", "WARNING")
+                    resultados = _buscar_via_api_oauth(sessao, termo, owner_id)
+                    if not resultados:
+                        slug = quote(termo.strip().replace(" ", "-"))
+                        url_busca = f"https://lista.mercadolivre.com.br/{slug}"
+                        try:
+                            resp = sessao.get(url_busca, timeout=12 if run_sync else 25)
+                            if resp.status_code != 200:
+                                bloqueios += 1
+                                _log(f"Resposta HTTP {resp.status_code} ao buscar '{termo}'.", "WARNING")
+                                continue
+                            if "suspicious-traffic-frontend" in resp.text or "account-verification" in resp.text:
+                                bloqueios += 1
+                                _log(
+                                    f"Mercado Livre exibiu desafio anti-bot ao buscar '{termo}'. Conecte sua conta em Configurações > Integrações para usar a API oficial.",
+                                    "ERROR",
+                                )
+                                continue
+                            resultados = _extrair_cards_html(resp.text)
+                        except Exception as exc:
+                            bloqueios += 1
+                            _log(f"Falha na requisição para '{termo}': {exc}", "WARNING")
                             continue
-                        resultados = _extrair_cards_html(resp.text)
-                    except Exception as exc:
-                        _log(f"Falha na requisição para '{termo}': {exc}", "WARNING")
-                        continue
 
                     if not resultados:
-                        _log(f"Nenhum card extraído para '{termo}' (HTML sem resultados ou desafio anti-bot).", "WARNING")
+                        _log(f"Nenhum card extraído para '{termo}'.", "WARNING")
                         continue
 
                     coletados = 0
@@ -359,12 +439,24 @@ class ControladorMercadoLivre:
                         break
                     time.sleep(0.5)
 
-            estado_final = "PARADO" if self._parar else "FINALIZADO"
-            self._estado = estado_final.lower()
-            execucao.estado = estado_final
-            execucao.fim = timezone.now()
-            execucao.save(update_fields=["estado", "fim"])
-            _log(f"Coleta Mercado Livre encerrada ({estado_final}). Total: {self._processados} produtos.")
+            if self._processados == 0 and bloqueios > 0 and not self._parar:
+                self._erro = (
+                    "O Mercado Livre bloqueou a busca anônima (desafio anti-bot). "
+                    "Conecte sua conta do Mercado Livre em Configurações > Integrações ou execute a coleta localmente."
+                )
+                self._estado = "erro"
+                execucao.estado = "ERRO"
+                execucao.erro = self._erro[:5000]
+                execucao.fim = timezone.now()
+                execucao.save(update_fields=["estado", "erro", "fim"])
+                _log(self._erro, "ERROR")
+            else:
+                estado_final = "PARADO" if self._parar else "FINALIZADO"
+                self._estado = estado_final.lower()
+                execucao.estado = estado_final
+                execucao.fim = timezone.now()
+                execucao.save(update_fields=["estado", "fim"])
+                _log(f"Coleta Mercado Livre encerrada ({estado_final}). Total: {self._processados} produtos.")
         except Exception as exc:
             self._erro = str(exc)
             self._estado = "erro"
@@ -374,7 +466,8 @@ class ControladorMercadoLivre:
             execucao.save(update_fields=["estado", "erro", "fim"])
             _log(f"Erro na coleta Mercado Livre: {self._erro}", "ERROR")
         finally:
-            close_old_connections()
+            if not run_sync:
+                close_old_connections()
 
 
 controlador_ml = ControladorMercadoLivre()

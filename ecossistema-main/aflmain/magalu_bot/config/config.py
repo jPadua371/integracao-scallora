@@ -1,6 +1,9 @@
+import os
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_IS_VERCEL = os.environ.get("VERCEL", "").strip() == "1"
+_WRITABLE_ROOT = Path("/tmp") if (_IS_VERCEL or not os.access(PROJECT_ROOT, os.W_OK)) else PROJECT_ROOT
 
 CHROME_DEBUGGER = "127.0.0.1:9222"
 
@@ -29,7 +32,7 @@ BASE_URL = "https://www.magazinevoce.com.br"
 
 LIMITE_POR_CATEGORIA = 20
 
-ARQUIVO_SAIDA = str(PROJECT_ROOT / "links_afiliados_magalu.xlsx")
+ARQUIVO_SAIDA = str(_WRITABLE_ROOT / "links_afiliados_magalu.xlsx")
 
 
 # =========================================================

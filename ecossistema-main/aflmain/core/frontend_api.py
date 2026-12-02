@@ -27,7 +27,19 @@ from .desktop_api import (
     desktop_auth_required,
 )
 from .forms import CadastroForm
-from .models import Afiliado, PerfilUsuario, Produto, ProdutoQuente, TemplateOferta
+from .models import (
+    AccountSecuritySettings,
+    Afiliado,
+    AlertaSistema,
+    ConfiguracaoAutomacao,
+    ConfiguracaoCanal,
+    PerfilUsuario,
+    Produto,
+    ProdutoQuente,
+    SecurityEvent,
+    TemplateOferta,
+    TrustedDevice,
+)
 from .recommendations import (
     atualizar_produtos_quentes,
     effective_commission_rate,
@@ -478,33 +490,320 @@ def frontend_metrics(request):
     })
 
 
+def _serialize_connection(conn):
+    return {
+        "id": conn.pk,
+        "provider": conn.provider,
+        "account_label": conn.account_label,
+        "status": conn.status,
+        "is_active": conn.is_active,
+        "last_validated_at": conn.last_validated_at.isoformat() if conn.last_validated_at else None,
+        "last_synced_at": conn.last_sync_at.isoformat() if conn.last_sync_at else None,
+        "created_at": conn.created_at.isoformat() if conn.created_at else None,
+    }
+
+
 @desktop_auth_required
 def frontend_integrations(request):
-    """Lista conexões de marketplace do usuário (sem expor credenciais)."""
-    if request.method != "GET":
-        return _error("Use GET.", 405)
-
+    """Lista ou cria/atualiza conexões de marketplace do usuário (sem expor credenciais)."""
+    from django.core.exceptions import ImproperlyConfigured
     from integrations.models import MarketplaceConnection
     from integrations.services.providers import provider_capabilities
 
-    rows = MarketplaceConnection.objects.filter(user=request.desktop_user).order_by(
-        "provider", "-is_active", "-created_at"
-    )
-    connections = [
-        {
-            "id": conn.pk,
-            "provider": conn.provider,
-            "account_label": conn.account_label,
-            "status": conn.status,
-            "is_active": conn.is_active,
-            "last_validated_at": conn.last_validated_at.isoformat() if conn.last_validated_at else None,
-            "last_synced_at": conn.last_sync_at.isoformat() if conn.last_sync_at else None,
-            "created_at": conn.created_at.isoformat() if conn.created_at else None,
-        }
-        for conn in rows
-    ]
-    return JsonResponse({
+    user = request.desktop_user
+    if request.method == "GET":
+        rows = MarketplaceConnection.objects.filter(user=user).order_by(
+            "provider", "-is_active", "-created_at"
+        )
+        return JsonResponse({
+            "sucesso": True,
+            "capabilities": provider_capabilities(),
+            "connections": [_serialize_connection(conn) for conn in rows],
+        })
+
+    if request.method != "POST":
+        return _error("Use GET ou POST.", 405)
+
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    provider = str(data.get("provider") or "").strip().lower()
+    if provider == "mercadolivre":
+        provider = "mercado_livre"
+    allowed_providers = {choice[0] for choice in MarketplaceConnection.PROVIDERS}
+    if provider not in allowed_providers:
+        return _error("Provedor inválido. Use amazon, magalu, mercado_livre ou shopee.")
+
+    account_label = str(data.get("account_label") or "Conta principal").strip()[:180] or "Conta principal"
+    cred_fields = {}
+    for key in ("client_id", "client_secret", "partner_tag", "affiliate_id", "marketplace", "redirect_uri"):
+        val = str(data.get(key) or "").strip()
+        if val:
+            cred_fields[key] = val
+
+    with transaction.atomic():
+        conn, created = MarketplaceConnection.objects.get_or_create(
+            user=user,
+            provider=provider,
+            account_label=account_label,
+            defaults={"status": "connected" if cred_fields else "pending", "is_active": True},
+        )
+        conn.is_active = True
+        if cred_fields:
+            try:
+                existing_creds = {} if created else conn.get_credentials()
+            except Exception:
+                existing_creds = {}
+            merged = {**existing_creds, **cred_fields}
+            try:
+                conn.set_credentials(merged)
+            except ImproperlyConfigured as exc:
+                return _error(str(exc), 400)
+            conn.status = "connected"
+            conn.last_validated_at = timezone.now()
+        elif created:
+            conn.status = "pending"
+        conn.save()
+
+    return JsonResponse({"sucesso": True, "connection": _serialize_connection(conn)}, status=201 if created else 200)
+
+
+@desktop_auth_required
+def frontend_integration_detail(request, pk):
+    """Desconecta/remove uma conexão de marketplace do usuário."""
+    from integrations.models import MarketplaceConnection
+
+    if request.method != "DELETE":
+        return _error("Use DELETE.", 405)
+    conn = MarketplaceConnection.objects.filter(pk=pk, user=request.desktop_user).first()
+    if not conn:
+        return _error("Integração não encontrada.", 404)
+    conn.delete()
+    return JsonResponse({"sucesso": True})
+
+
+def _settings_payload(user):
+    from .services import resolver_alerta_canal  # noqa: F401
+    perfil, _ = PerfilUsuario.objects.get_or_create(owner=user)
+    auto, _ = ConfiguracaoAutomacao.objects.get_or_create(owner=user)
+    telegram, _ = ConfiguracaoCanal.objects.get_or_create(owner=user, canal="TELEGRAM")
+    whatsapp, _ = ConfiguracaoCanal.objects.get_or_create(owner=user, canal="WHATSAPP")
+    security_cfg = AccountSecuritySettings.objects.filter(owner=user).first()
+    devices = TrustedDevice.objects.filter(owner=user, revoked_at__isnull=True).order_by("-last_used_at", "-created_at")[:20]
+    event_labels = dict(SecurityEvent.EVENT_TYPES)
+    events = SecurityEvent.objects.filter(owner=user).order_by("-created_at")[:15]
+    alerts = AlertaSistema.objects.filter(owner=user, resolvido=False).order_by("-atualizado_em")[:15]
+
+    try:
+        from notifications.models import Notification
+        unread_notifications = Notification.objects.filter(user=user, is_read=False).count()
+    except Exception:
+        unread_notifications = 0
+
+    return {
         "sucesso": True,
-        "capabilities": provider_capabilities(),
-        "connections": connections,
-    })
+        "preferences": {
+            "theme_preference": perfil.theme_preference or "light",
+            "timezone": perfil.timezone or "America/Sao_Paulo",
+            "meta_investimento_mensal": _num(perfil.meta_investimento_mensal),
+            "meta_retorno_mensal": _num(perfil.meta_retorno_mensal),
+            "campanha_sazonal": auto.campanha_sazonal or "NENHUM",
+            "turno_padrao": auto.turno_padrao or "",
+            "cache_retencao_hours": int(auto.cache_retencao_hours or 120),
+        },
+        "notifications": {
+            "auto_publicar_ofertas": bool(auto.auto_publicar_ofertas),
+            "canais_automaticos": list(auto.canais_automaticos or []),
+            "telegram": {
+                "ativo": bool(telegram.ativo),
+                "destino": telegram.destino or "",
+                "token_salvo": bool(telegram.token),
+            },
+            "whatsapp": {
+                "ativo": bool(whatsapp.ativo),
+                "destino": whatsapp.destino or "",
+                "endpoint": whatsapp.endpoint or "",
+                "token_salvo": bool(whatsapp.token),
+            },
+            "unread_notifications": unread_notifications,
+            "recent_alerts": [
+                {
+                    "id": a.pk,
+                    "codigo": a.codigo,
+                    "canal": a.canal,
+                    "nivel": a.nivel,
+                    "titulo": a.titulo,
+                    "mensagem": a.mensagem,
+                    "atualizado_em": a.atualizado_em.isoformat() if a.atualizado_em else None,
+                }
+                for a in alerts
+            ],
+        },
+        "security": {
+            "totp_enabled": bool(security_cfg and security_cfg.totp_enabled),
+            "security_version": int(security_cfg.security_version) if security_cfg else 0,
+            "trusted_devices": [
+                {
+                    "id": d.pk,
+                    "label": d.label,
+                    "device_type": d.device_type,
+                    "created_at": d.created_at.isoformat() if d.created_at else None,
+                    "last_used_at": d.last_used_at.isoformat() if d.last_used_at else None,
+                    "expires_at": d.expires_at.isoformat() if d.expires_at else None,
+                }
+                for d in devices
+            ],
+            "recent_events": [
+                {
+                    "id": e.pk,
+                    "event_type": e.event_type,
+                    "label": event_labels.get(e.event_type, e.event_type),
+                    "created_at": e.created_at.isoformat() if e.created_at else None,
+                }
+                for e in events
+            ],
+        },
+    }
+
+
+def _parse_optional_decimal(value):
+    if value in (None, ""):
+        return None
+    try:
+        dec = Decimal(str(value).replace(",", "."))
+        if dec < 0:
+            raise ValueError("O valor da meta não pode ser negativo.")
+        return dec.quantize(Decimal("0.01"))
+    except Exception as exc:
+        raise ValueError("Informe um valor numérico válido para a meta.") from exc
+
+
+@desktop_auth_required
+def frontend_settings(request):
+    """Lê ou atualiza preferências, divulgação/notificações e dados de segurança da conta."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    from .services import registrar_alerta_canal, resolver_alerta_canal
+
+    user = request.desktop_user
+    if request.method == "GET":
+        return JsonResponse(_settings_payload(user))
+    if request.method not in ("PATCH", "PUT"):
+        return _error("Use GET ou PATCH.", 405)
+
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    with transaction.atomic():
+        prefs_data = data.get("preferences")
+        if isinstance(prefs_data, dict):
+            perfil, _ = PerfilUsuario.objects.get_or_create(owner=user)
+            auto, _ = ConfiguracaoAutomacao.objects.get_or_create(owner=user)
+
+            if "theme_preference" in prefs_data:
+                theme = str(prefs_data.get("theme_preference") or "").strip().lower()
+                if theme not in ("light", "dark"):
+                    return _error("Tema inválido. Use light ou dark.")
+                perfil.theme_preference = theme
+
+            if "timezone" in prefs_data:
+                tz = str(prefs_data.get("timezone") or "America/Sao_Paulo").strip()
+                try:
+                    ZoneInfo(tz)
+                except ZoneInfoNotFoundError:
+                    return _error("Fuso horário IANA inválido (ex: America/Sao_Paulo).")
+                perfil.timezone = tz
+
+            for meta_field in ("meta_investimento_mensal", "meta_retorno_mensal"):
+                if meta_field in prefs_data:
+                    try:
+                        setattr(perfil, meta_field, _parse_optional_decimal(prefs_data.get(meta_field)))
+                    except ValueError as exc:
+                        return _error(str(exc))
+
+            perfil.save()
+
+            if "campanha_sazonal" in prefs_data:
+                auto.campanha_sazonal = str(prefs_data.get("campanha_sazonal") or "NENHUM").strip()[:80]
+            if "turno_padrao" in prefs_data:
+                auto.turno_padrao = str(prefs_data.get("turno_padrao") or "").strip()[:20]
+            if "cache_retencao_hours" in prefs_data:
+                try:
+                    auto.cache_retencao_hours = max(1, int(prefs_data.get("cache_retencao_hours") or 120))
+                except (TypeError, ValueError):
+                    return _error("Retenção de cache inválida.")
+            auto.save()
+
+        notif_data = data.get("notifications")
+        if isinstance(notif_data, dict):
+            auto, _ = ConfiguracaoAutomacao.objects.get_or_create(owner=user)
+            telegram, _ = ConfiguracaoCanal.objects.get_or_create(owner=user, canal="TELEGRAM")
+            whatsapp, _ = ConfiguracaoCanal.objects.get_or_create(owner=user, canal="WHATSAPP")
+
+            if isinstance(notif_data.get("telegram"), dict):
+                tg = notif_data["telegram"]
+                if "destino" in tg:
+                    telegram.destino = str(tg.get("destino") or "").strip()[:255]
+                if str(tg.get("token") or "").strip():
+                    telegram.token = str(tg.get("token")).strip()
+                tg_valid = bool(telegram.token and telegram.destino)
+                if "ativo" in tg:
+                    telegram.ativo = bool(tg.get("ativo")) and tg_valid
+                else:
+                    telegram.ativo = telegram.ativo and tg_valid
+                telegram.save()
+                if tg_valid or not telegram.ativo:
+                    resolver_alerta_canal(user, "TELEGRAM")
+                else:
+                    registrar_alerta_canal(user, "TELEGRAM", "Token e chat_id são obrigatórios quando o canal está ativo.")
+
+            if isinstance(notif_data.get("whatsapp"), dict):
+                wa = notif_data["whatsapp"]
+                if "destino" in wa:
+                    whatsapp.destino = str(wa.get("destino") or "").strip()[:255]
+                if "endpoint" in wa:
+                    whatsapp.endpoint = str(wa.get("endpoint") or "").strip()[:1000]
+                if str(wa.get("token") or "").strip():
+                    whatsapp.token = str(wa.get("token")).strip()
+                wa_valid = bool(whatsapp.token and whatsapp.destino and whatsapp.endpoint)
+                if "ativo" in wa:
+                    whatsapp.ativo = bool(wa.get("ativo")) and wa_valid
+                else:
+                    whatsapp.ativo = whatsapp.ativo and wa_valid
+                whatsapp.save()
+                if wa_valid or not whatsapp.ativo:
+                    resolver_alerta_canal(user, "WHATSAPP")
+                else:
+                    registrar_alerta_canal(user, "WHATSAPP", "Token, endpoint e destino são obrigatórios quando o canal está ativo.")
+
+            canais = list(auto.canais_automaticos or [])
+            if isinstance(notif_data.get("canais_automaticos"), list):
+                requested = {str(c).upper() for c in notif_data["canais_automaticos"]}
+                canais = []
+                if telegram.ativo and "TELEGRAM" in requested:
+                    canais.append("TELEGRAM")
+                if whatsapp.ativo and "WHATSAPP" in requested:
+                    canais.append("WHATSAPP")
+            if "auto_publicar_ofertas" in notif_data:
+                auto.auto_publicar_ofertas = bool(notif_data.get("auto_publicar_ofertas")) and bool(canais)
+            auto.canais_automaticos = canais
+            auto.save()
+
+    return JsonResponse(_settings_payload(user))
+
+
+@desktop_auth_required
+def frontend_revoke_device(request, device_id):
+    """Revoga um dispositivo confiável do usuário autenticado."""
+    if request.method != "POST":
+        return _error("Use POST.", 405)
+    user = request.desktop_user
+    device = TrustedDevice.objects.filter(pk=device_id, owner=user, revoked_at__isnull=True).first()
+    if not device:
+        return _error("Dispositivo não encontrado ou já revogado.", 404)
+    with transaction.atomic():
+        device.revoked_at = timezone.now()
+        device.save(update_fields=["revoked_at"])
+        SecurityEvent.objects.create(owner=user, event_type="DEVICE_REVOKED")
+    return JsonResponse(_settings_payload(user))
