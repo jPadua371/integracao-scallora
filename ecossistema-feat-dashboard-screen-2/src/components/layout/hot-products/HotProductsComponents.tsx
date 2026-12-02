@@ -1,4 +1,14 @@
 import { useState, useId, useEffect } from "react";
+
+const MAGALU_INFLUENCER_URL = "https://www.influenciador.magazineluiza.com.br/";
+
+function getProductActionUrl(product: { platform?: string; affiliateUrl: string }): string {
+  const platform = (product.platform || "").toLowerCase();
+  if (platform.includes("magalu") || platform.includes("magazine")) {
+    return MAGALU_INFLUENCER_URL;
+  }
+  return product.affiliateUrl;
+}
 import {
   AlertTriangle,
   TrendingUp,
@@ -635,9 +645,10 @@ export function TopPicks({
 
               <div className="flex items-center gap-1.5 pt-0.5">
                 <a
-                  href={product.affiliateUrl}
+                  href={getProductActionUrl(product)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => onCopy(product)}
                   className="h-9 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1087,9 +1098,10 @@ export function ProductCard({
 
         <div className="flex items-center gap-1.5 mt-auto pt-1">
           <a
-            href={product.affiliateUrl}
+            href={getProductActionUrl(product)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={onCopy}
             className="h-9 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -1251,9 +1263,10 @@ export function ProductPreviewModal({
 
             <div className="flex flex-col gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
               <a
-                href={product.affiliateUrl}
+                href={getProductActionUrl(product)}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={onCopy}
                 className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
               >
                 <ExternalLink className="h-3.5 w-3.5" />

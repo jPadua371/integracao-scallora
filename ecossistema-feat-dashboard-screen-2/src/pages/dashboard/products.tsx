@@ -185,6 +185,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ isDark }) => {
       const selectedStatus = filters.status || "all";
 
       const filteredResults = data.results.filter((item) => {
+        const itemStatus = item.status || (item.affiliate_link ? "active" : "pending_link");
+        if (!item.affiliate_link || itemStatus === "pending_link") return false;
+
         if (searchTerm) {
           const matchesSearch =
             normalizeText(item.name).includes(searchTerm) ||
