@@ -80,15 +80,15 @@ const NATIVE_CATEGORIES = ["cozinha", "quarto", "sala", "banheiro", "acessórios
 
 export const MAGALU_ID = "magalu";
 export const MERCADOLIVRE_ID = "mercadolivre";
-const SUPPORTED_MARKETPLACES = new Set([MAGALU_ID, MERCADOLIVRE_ID]);
+const SUPPORTED_MARKETPLACES = new Set([MAGALU_ID]);
 
 export async function fetchMarketplaces(): Promise<Marketplace[]> {
   return [
     { id: "magalu", name: "Magazine Luiza", description: "Coleta automática de ofertas e links de afiliado.", color: "#0086ff", status: "available" },
-    { id: "mercadolivre", name: "Mercado Livre", description: "Coleta automática de ofertas e links de afiliado.", color: "#ffe600", status: "available" },
-    { id: "amazon", name: "Amazon", description: "Integração ainda não disponível.", color: "#ff9900", status: "unavailable" },
-    { id: "shopee", name: "Shopee", description: "Integração ainda não disponível.", color: "#ee4d2d", status: "unavailable" },
-    { id: "tiktokshop", name: "TikTok Shop", description: "Integração em desenvolvimento.", color: "#000000", status: "developing" },
+    { id: "mercadolivre", name: "Mercado Livre", description: "Integração indisponível no momento.", color: "#ffe600", status: "unavailable" },
+    { id: "amazon", name: "Amazon", description: "Integração indisponível no momento.", color: "#ff9900", status: "unavailable" },
+    { id: "shopee", name: "Shopee", description: "Integração indisponível no momento.", color: "#ee4d2d", status: "unavailable" },
+    { id: "tiktokshop", name: "TikTok Shop", description: "Integração indisponível no momento.", color: "#000000", status: "unavailable" },
   ];
 }
 
@@ -159,6 +159,7 @@ export async function fetchCollectionState(): Promise<CollectionState | null> {
       ? "O coletor está em uso por outro usuário. Aguarde a finalização."
       : s.erro || null,
     executionId: s.execucao_id ?? lastExecution?.id ?? null,
+    magaluConnected: Boolean(s.magalu_connected),
   };
 }
 

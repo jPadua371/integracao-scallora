@@ -633,7 +633,15 @@ def _magalu_status(user):
 def desktop_magalu_status(request):
     if request.method != "GET":
         return _error("Use GET.", 405)
-    return JsonResponse(_magalu_status(request.desktop_user))
+    from integrations.models import MarketplaceConnection
+    payload = dict(_magalu_status(request.desktop_user))
+    payload["magalu_connected"] = MarketplaceConnection.objects.filter(
+        user=request.desktop_user,
+        provider="magalu",
+        is_active=True,
+        status="connected",
+    ).exists()
+    return JsonResponse(payload)
 
 
 def _channel_warnings(user):
@@ -668,8 +676,21 @@ def desktop_magalu_start(request):
     if data is None:
         return _error("JSON inválido.")
     marketplace = str(data.get("marketplace", "magalu")).strip().lower()
-    if marketplace not in ("magalu", "mercadolivre"):
-        return _error("Marketplace não suportado para coleta.")
+    if marketplace != "magalu":
+        return _error("Apenas Magazine Luiza está disponível para coleta no momento.", 403)
+
+    from integrations.models import MarketplaceConnection
+    has_magalu = MarketplaceConnection.objects.filter(
+        user=request.desktop_user,
+        provider="magalu",
+        is_active=True,
+        status="connected",
+    ).exists()
+    if not has_magalu:
+        return _error(
+            "Conecte sua conta da Magazine Luiza em Configurações > Integrações antes de iniciar a coleta.",
+            403,
+        )
 
     categories = data.get("categorias", [])
     keywords = data.get("keywords", [])

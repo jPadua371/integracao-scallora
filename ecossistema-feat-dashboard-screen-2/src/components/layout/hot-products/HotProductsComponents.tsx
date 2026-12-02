@@ -450,22 +450,6 @@ export function FiltersPanel({
 
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
-            Vendas mínimas (30d)
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step="10"
-            placeholder="Ex: 100"
-            value={filters.minSales30d}
-            onChange={(e) => updateField("minSales30d", e.target.value)}
-            className="h-9 px-3 text-xs rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
             Índice mínimo (0–100)
           </span>
           <input
@@ -1153,17 +1137,7 @@ export function ProductPreviewModal({
   isCopied: boolean;
   onCopy: () => void;
 }) {
-  const [simulatedUnits, setSimulatedUnits] = useState<number>(10);
-
   const commissionPct = Math.round(product.commissionScore * 100);
-  const salesPct =
-    product.salesScore !== null ? Math.round(product.salesScore * 100) : null;
-  const confidencePct =
-    product.confidence !== null ? Math.round(product.confidence * 100) : null;
-
-  const safeUnits =
-    Number.isFinite(simulatedUnits) && simulatedUnits >= 0 ? simulatedUnits : 0;
-  const simulatedTotal = safeUnits * product.commissionPerSale;
 
   return (
     <motion.div
@@ -1214,39 +1188,6 @@ export function ProductPreviewModal({
                 lazy={false}
               />
             </div>
-
-            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-3 space-y-2">
-              <label
-                htmlFor="sim-units-input"
-                className="block text-xs font-semibold text-gray-900 dark:text-gray-100"
-              >
-                Simulador de ganho
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-600 dark:text-gray-400">
-                  Se eu vender
-                </span>
-                <input
-                  id="sim-units-input"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100000}
-                  value={simulatedUnits}
-                  onChange={(e) => setSimulatedUnits(Number(e.target.value))}
-                  className="h-9 w-20 px-2.5 text-xs font-semibold text-center rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                />
-                <span className="text-xs text-gray-600 dark:text-gray-400">
-                  unidades
-                </span>
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                Ganho estimado:{" "}
-                <strong className="text-sm text-emerald-600 dark:text-emerald-400">
-                  {formatBRL(simulatedTotal)}
-                </strong>
-              </p>
-            </div>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -1278,18 +1219,19 @@ export function ProductPreviewModal({
             </div>
 
             <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-                  Por que este produto?
-                </span>
-                <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                  {product.valueScore !== null
-                    ? `${product.valueScore}/100`
-                    : "Sem dados"}
-                </span>
-              </div>
-
-              <ValueBar valueScore={product.valueScore} tier={product.tier} />
+              {product.valueScore !== null && (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">
+                      Por que este produto?
+                    </span>
+                    <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                      {`${product.valueScore}/100`}
+                    </span>
+                  </div>
+                  <ValueBar valueScore={product.valueScore} tier={product.tier} />
+                </>
+              )}
 
               <div className="space-y-2 pt-1">
                 <BreakdownRow
@@ -1300,36 +1242,7 @@ export function ProductPreviewModal({
                   percent={commissionPct}
                   barClass="bg-emerald-500"
                 />
-                <BreakdownRow
-                  label={`Vendas (${product.marketplaceName})`}
-                  detail={
-                    product.salesCount30d !== null
-                      ? `${formatInt(product.salesCount30d)} un. em 30d`
-                      : "Sem dados de vendas"
-                  }
-                  percent={salesPct}
-                  barClass="bg-blue-500"
-                />
-                <BreakdownRow
-                  label="Confiança da amostra"
-                  detail={
-                    confidencePct !== null
-                      ? `${confidencePct}% (baseado em 30d)`
-                      : "Indisponível"
-                  }
-                  percent={confidencePct}
-                  barClass="bg-amber-500"
-                />
               </div>
-
-              {product.estimatedEarnings30d !== null && (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-200 dark:border-gray-800">
-                  Potencial total do mercado (30d):{" "}
-                  <strong className="text-gray-800 dark:text-gray-200">
-                    {formatBRL(product.estimatedEarnings30d)}
-                  </strong>
-                </p>
-              )}
             </div>
 
             <p className="text-[11px] text-gray-500 dark:text-gray-400">

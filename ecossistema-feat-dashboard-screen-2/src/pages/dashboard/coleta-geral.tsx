@@ -7,6 +7,7 @@ import {
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import type { Category, CollectionActionResult, CollectionLog, CollectionState, LogLevel, Marketplace, MarketplaceStatus, NewCategoryInput } from "../../types/collectionTypes";
 import { createCategory, fetchCategories, fetchCollectionLogs, fetchCollectionState, fetchMarketplaces, pauseCollection, resumeCollection, startCollection, stopCollection } from "../../services/collectionApi";
+import { fetchIntegrations } from "../../services/metricsApi";
 import { getToken } from "../../services/djangoClient";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
@@ -31,10 +32,10 @@ const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, 
 
 const FALLBACK_MARKETPLACES: Marketplace[] = [
   { id: "magalu", name: "Magazine Luiza", description: "Coleta automática de ofertas e links de afiliado.", color: "#0086ff", status: "available" },
-  { id: "mercadolivre", name: "Mercado Livre", description: "Coleta automática de ofertas e links de afiliado.", color: "#ffe600", status: "available" },
-  { id: "amazon", name: "Amazon", description: "Integração ainda não disponível.", color: "#ff9900", status: "unavailable" },
-  { id: "shopee", name: "Shopee", description: "Integração ainda não disponível.", color: "#ee4d2d", status: "unavailable" },
-  { id: "tiktokshop", name: "TikTok Shop", description: "Integração em desenvolvimento.", color: "#000000", status: "developing" },
+  { id: "mercadolivre", name: "Mercado Livre", description: "Integração indisponível no momento.", color: "#ffe600", status: "unavailable" },
+  { id: "amazon", name: "Amazon", description: "Integração indisponível no momento.", color: "#ff9900", status: "unavailable" },
+  { id: "shopee", name: "Shopee", description: "Integração indisponível no momento.", color: "#ee4d2d", status: "unavailable" },
+  { id: "tiktokshop", name: "TikTok Shop", description: "Integração indisponível no momento.", color: "#000000", status: "unavailable" },
 ];
 
 const MARKETPLACE_STATUS_LABEL: Record<MarketplaceStatus, string> = { connected: "Conectado", available: "Disponível", developing: "Em desenvolvimento", unavailable: "Indisponível" };
@@ -81,7 +82,15 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
     setState((prev) => {
       // Parada/erro: o servidor não dita a seleção do usuário, só o status.
       if (s.status === "idle" || s.status === "error") {
-        return { ...prev, status: s.status, lastRunAt: s.lastRunAt, processedProducts: s.processedProducts, error: s.error, executionId: s.executionId };
+        return {
+          ...prev,
+          status: s.status,
+          lastRunAt: s.lastRunAt,
+          processedProducts: s.processedProducts,
+          error: s.error,
+          executionId: s.executionId,
+          magaluConnected: s.magaluConnected ?? prev.magaluConnected,
+        };
       }
       return { ...prev, ...s };
     });
@@ -99,14 +108,23 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
 
   const reload = useCallback(async () => {
     if (!getToken()) { navigate("/login", { replace: true }); return; }
-    const [m, c, s] = await Promise.all([fetchMarketplaces(), fetchCategories(), fetchCollectionState()]);
+    const [m, c, s, integrations] = await Promise.all([
+      fetchMarketplaces(),
+      fetchCategories(),
+      fetchCollectionState(),
+      fetchIntegrations(),
+    ]);
     if (!getToken()) { navigate("/login", { replace: true }); return; } // token expirado (401)
+    const isMagaluConnected = Boolean(
+      s?.magaluConnected ||
+      integrations?.connections?.some((conn) => conn.provider === "magalu" && conn.status === "connected" && conn.is_active)
+    );
     if (m.length) {
       setMarketplaces(
         m.map((item) =>
-          item.id === "mercadolivre"
-            ? { ...item, status: "available", description: "Coleta automática de ofertas e links de afiliado." }
-            : item
+          item.id === "magalu"
+            ? { ...item, status: isMagaluConnected ? "connected" : "unavailable", description: isMagaluConnected ? "Conta Magalu conectada." : "Conecte sua conta Magalu em Configurações para liberar." }
+            : { ...item, status: "unavailable", description: "Integração indisponível no momento." }
         )
       );
     }
@@ -117,10 +135,10 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
       return [...c.map((x) => ({ ...x, loop: loops.get(x.id) ?? false })), ...localOnly];
     });
     if (s) {
-      applyServerState(s);
+      applyServerState({ ...s, magaluConnected: isMagaluConnected });
       setLogs(await fetchCollectionLogs(s.executionId));
     } else {
-      setState((prev) => ({ ...prev, error: prev.error ?? "Não foi possível carregar o status da coleta." }));
+      setState((prev) => ({ ...prev, magaluConnected: isMagaluConnected, error: prev.error ?? "Não foi possível carregar o status da coleta." }));
     }
     setLoading(false);
   }, [applyServerState, navigate]);
@@ -174,8 +192,9 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
     return { ok: true as const, warning: "Não foi possível salvar a categoria no servidor — ela existe só nesta sessão e a coleta exigirá um template configurado no painel." };
   };
 
+  const magaluConnected = Boolean(state.magaluConnected);
   const selectedMarketplace = useMemo(() => marketplaces.find((m) => m.id === state.marketplaceId) ?? null, [marketplaces, state.marketplaceId]);
-  const canStart = (state.status === "idle" || state.status === "error") && state.marketplaceId !== null && state.categoryIds.length > 0;
+  const canStart = magaluConnected && (state.status === "idle" || state.status === "error") && state.marketplaceId !== null && state.categoryIds.length > 0;
   const isBusy = state.status === "starting" || state.status === "stopping";
 
   return (
@@ -196,6 +215,24 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
       </motion.div>
 
       <motion.div variants={containerVars} initial="hidden" animate="show" className="space-y-6">
+        {!loading && !magaluConnected && (
+          <div className="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">Conta Magalu não conectada</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Para utilizar a Coleta Geral, faça login com sua conta da Magazine Luiza em Configurações.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/settings")}
+              className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors shrink-0"
+            >
+              Conectar Magalu em Configurações
+            </button>
+          </div>
+        )}
         <motion.section variants={itemVars}>
           <SectionTitle icon={Store} title="Marketplaces" subtitle="Escolha a plataforma de origem dos produtos." />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
@@ -331,7 +368,13 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
               {(state.status === "starting" || state.status === "stopping") && <button type="button" disabled className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-xs font-medium cursor-not-allowed"><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{state.status === "starting" ? "Iniciando..." : "Parando..."}</span></button>}
               {state.status === "error" && <button type="button" onClick={handleStart} disabled={!canStart} className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-medium transition-colors shadow-xs focus:outline-none"><RotateCcw className="h-3.5 w-3.5" /><span>Tentar novamente</span></button>}
             </div>
-            {!canStart && state.status === "idle" && <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">Selecione um marketplace e pelo menos uma categoria para iniciar a coleta.</p>}
+            {!canStart && state.status === "idle" && (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">
+                {magaluConnected
+                  ? "Selecione a Magazine Luiza e pelo menos uma categoria para iniciar a coleta."
+                  : "Conecte sua conta da Magazine Luiza em Configurações para liberar a coleta."}
+              </p>
+            )}
           </div>
         </motion.section>
 

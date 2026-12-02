@@ -100,6 +100,14 @@ def _extrair_produtos_next_data(html: str, store_slug: str) -> list[dict]:
                 if store_slug != DEFAULT_VITRINE_SLUG and clean_path.startswith(f"/{DEFAULT_VITRINE_SLUG}/"):
                     affiliate_url = f"{BASE_VITRINE_URL}/{store_slug}" + clean_path[len(f"/{DEFAULT_VITRINE_SLUG}"):]
 
+                comissao_raw = (
+                    p.get("commissionPercentage")
+                    or p.get("commissionRate")
+                    or p.get("commission")
+                    or p.get("comissao")
+                )
+                comissao_pct = _parse_magalu_price(comissao_raw)
+
                 resultados.append({
                     "titulo": title,
                     "url": full_url,
@@ -107,6 +115,7 @@ def _extrair_produtos_next_data(html: str, store_slug: str) -> list[dict]:
                     "preco_atual": preco_atual,
                     "preco_anterior": preco_anterior,
                     "imagem_url": img,
+                    "comissao_porcentagem": comissao_pct,
                 })
         except Exception:
             pass
@@ -350,17 +359,21 @@ class ControladorMagaluWeb:
                         if not self._aguardar_se_pausado():
                             break
 
+                        defaults_produto = {
+                            "nome": item["titulo"][:500],
+                            "marketplace": "MAGALU",
+                            "categoria": categoria_nome[:120],
+                            "preco_atual": item["preco_atual"],
+                            "preco_anterior": item["preco_anterior"],
+                            "imagem_url": item["imagem_url"][:3000],
+                        }
+                        if item.get("comissao_porcentagem") is not None:
+                            defaults_produto["comissao_porcentagem"] = item["comissao_porcentagem"]
+
                         produto, _ = Produto.objects.update_or_create(
                             owner_id=owner_id,
                             url_produto=item["url"][:500],
-                            defaults={
-                                "nome": item["titulo"][:500],
-                                "marketplace": "MAGALU",
-                                "categoria": categoria_nome[:120],
-                                "preco_atual": item["preco_atual"],
-                                "preco_anterior": item["preco_anterior"],
-                                "imagem_url": item["imagem_url"][:3000],
-                            },
+                            defaults=defaults_produto,
                         )
                         link_afiliado = item["affiliate_url"] if has_affiliate_store else None
                         Afiliado.objects.update_or_create(

@@ -3,9 +3,7 @@ import { useLocation, useNavigate, Link as RouterLink } from 'react-router-dom';
 import {
   AuthAlert,
   AuthCheckbox,
-  AuthDivider,
   AuthField,
-  AuthGoogleButton,
   AuthHeader,
   AuthPrimaryButton,
 } from '../../components/AuthPrimitives';
@@ -85,9 +83,14 @@ export default function SignInCard() {
       return;
     }
 
+    const fromPath = locationState?.from?.pathname;
     const target =
-      locationState?.from?.pathname && locationState.from.pathname !== '/'
-        ? locationState.from.pathname
+      fromPath &&
+      fromPath !== '/' &&
+      fromPath !== '/login' &&
+      fromPath !== '/sign-up' &&
+      fromPath !== '/cadastro'
+        ? fromPath
         : '/dashboardv2';
     navigate(target, { replace: true });
   };
@@ -147,18 +150,6 @@ export default function SignInCard() {
           {submitting ? 'Entrando...' : 'Entrar no painel'}
         </AuthPrimaryButton>
       </form>
-
-      <AuthDivider label="ou" />
-
-      <AuthGoogleButton
-        onClick={() =>
-          setLoginError(
-            'Login com Google será habilitado em breve. Use seu e-mail e senha.',
-          )
-        }
-      >
-        Entrar com Google
-      </AuthGoogleButton>
 
       <p className="auth-switch-text">
         Não tem conta?{' '}

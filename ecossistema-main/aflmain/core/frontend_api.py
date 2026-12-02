@@ -328,7 +328,7 @@ def frontend_catalog(request):
         qs = qs.filter(marketplace=PLATFORM_TO_MARKETPLACE[platform])
     category = request.GET.get("category", "").strip()
     if category:
-        qs = qs.filter(categoria=category)
+        qs = qs.filter(categoria__iexact=category)
     status = request.GET.get("status", "").strip()
     has_link = Q(afiliado__link_afiliado__isnull=False) & ~Q(afiliado__link_afiliado="")
     if status == "active":
@@ -547,7 +547,7 @@ def frontend_integrations(request):
             user=user,
             provider=provider,
             account_label=account_label,
-            defaults={"status": "connected" if cred_fields else "pending", "is_active": True},
+            defaults={"status": "connected" if (cred_fields or provider == "magalu") else "pending", "is_active": True},
         )
         conn.is_active = True
         if cred_fields:
@@ -560,6 +560,9 @@ def frontend_integrations(request):
                 conn.set_credentials(merged)
             except ImproperlyConfigured as exc:
                 return _error(str(exc), 400)
+            conn.status = "connected"
+            conn.last_validated_at = timezone.now()
+        elif provider == "magalu":
             conn.status = "connected"
             conn.last_validated_at = timezone.now()
         elif created:

@@ -82,12 +82,19 @@ function CentralDivulgacaoPageWrapper() {
   return <CentralDivulgacao isDark={isDark} setIsDark={setIsDark} />;
 }
 
+function RootEntry() {
+  if (getToken()) {
+    return <Navigate to="/dashboardv2" replace />;
+  }
+  return <SignUp />;
+}
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <DarkModeProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<SignUp />} />
+          <Route path="/" element={<RootEntry />} />
           <Route path="/login" element={<SignInSide />} />
           <Route path="/sign-up" element={<SignUp />} />
           <Route path="/cadastro" element={<SignUp />} />
@@ -99,9 +106,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             <Route path="/hot-products" element={<HotProductsPageWrapper />} />
             <Route path="/coleta-geral" element={<ColetaGeralPageWrapper />} />
             <Route path="/analytics" element={<AnalyticsPageWrapper />} />
-            <Route path="/remarketing" element={<Navigate to="/dashboardv2" replace />} />
             <Route path="/settings" element={<SettingsPageWrapper />} />
           </Route>
+          <Route path="*" element={<Navigate to={getToken() ? "/dashboardv2" : "/login"} replace />} />
         </Routes>
       </BrowserRouter>
     </DarkModeProvider>

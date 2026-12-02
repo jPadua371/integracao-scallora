@@ -43,28 +43,19 @@ function getPlatformLogo(platform: Platform) {
 }
 
 const INITIAL_PLATFORMS: Platform[] = MOCK_PLATFORMS.map((p) => {
-  const hasLogo = getPlatformLogo(p) !== null;
-  if (!hasLogo) {
-    return { ...p, status: "developing", connectedAt: undefined, lastSyncAt: undefined };
+  if (p.id === "magalu") {
+    return { ...p, status: "disconnected", connectedAt: undefined, lastSyncAt: undefined };
   }
-  return p.status === "developing" ? { ...p, status: "disconnected" } : p;
+  return { ...p, status: "developing", connectedAt: undefined, lastSyncAt: undefined };
 });
 
 const PROVIDER_TO_PLATFORM_ID: Record<string, string> = {
-  amazon: "amazon",
   magalu: "magalu",
-  mercado_livre: "mercadolivre",
-  shopee: "shopee",
 };
 
 const PLATFORM_ID_TO_PROVIDER: Record<string, string> = {
-  amazon: "amazon",
   magalu: "magalu",
-  mercadolivre: "mercado_livre",
-  shopee: "shopee",
 };
-
-const DJANGO_INTEGRATIONS_URL = `${((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? ""}/integracoes/configuracoes/`;
 
 const containerVars: Variants = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, ease: "easeOut" } } };
 const itemVars: Variants = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } } };
@@ -211,9 +202,12 @@ function IntegrationsTab() {
     setPlatforms((prev) =>
       prev.map((p) => {
         const base = INITIAL_PLATFORMS.find((item) => item.id === p.id) ?? p;
+        if (p.id !== "magalu") {
+          return { ...base, status: "developing", connectionId: undefined, accountLabel: undefined, connectedAt: undefined, lastSyncAt: undefined };
+        }
         const conn = byPlatform.get(p.id);
         if (!conn) {
-          return { ...base, connectionId: undefined, accountLabel: undefined };
+          return { ...base, status: "disconnected", connectionId: undefined, accountLabel: undefined, connectedAt: undefined, lastSyncAt: undefined };
         }
         const mappedStatus: IntegrationStatus =
           conn.status === "connected"
@@ -444,7 +438,15 @@ function IntegrationCard({ platform, onOpen }: { platform: Platform; onOpen: () 
       <div className="flex flex-wrap gap-1 mb-4">
         {platform.capabilities.filter((c) => c.level === "available").slice(0, 3).map((c) => (<span key={c.key} className="inline-flex items-center text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md">{CAPABILITY_LABELS[c.key]}</span>))}
       </div>
-      <button onClick={onOpen} className="mt-auto w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+      <button
+        onClick={onOpen}
+        disabled={platform.status === "developing"}
+        className={`mt-auto w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-md border text-xs font-semibold transition-colors ${
+          platform.status === "developing"
+            ? "border-gray-200 dark:border-gray-800 bg-gray-100/70 dark:bg-gray-800/40 text-gray-400 dark:text-gray-500 cursor-not-allowed"
+            : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+        }`}
+      >
         {action.icon}{action.label}
       </button>
     </motion.div>
@@ -455,13 +457,15 @@ function getActionLabel(status: IntegrationStatus) {
   switch (status) {
     case "connected": return { label: "Gerenciar conexão", icon: <SettingsIcon className="h-3.5 w-3.5" /> };
     case "disconnected": case "pending": case "error": return { label: "Conectar", icon: <Plug className="h-3.5 w-3.5" /> };
-    case "developing": return { label: "Saiba mais", icon: <Info className="h-3.5 w-3.5" /> };
+    case "developing": return { label: "Indisponível", icon: <Lock className="h-3.5 w-3.5" /> };
   }
 }
 
 function StatusBadge({ status }: { status: IntegrationStatus }) {
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-medium whitespace-nowrap ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>;
 }
+
+const MAGALU_LOGIN_URL = "https://www.magazinevoce.com.br/login";
 
 function IntegrationModal({
   platform,
@@ -472,29 +476,20 @@ function IntegrationModal({
 }: {
   platform: Platform;
   onClose: () => void;
-  onConnect: (form: { account_label: string; partner_tag?: string; client_id?: string; client_secret?: string }) => Promise<boolean>;
+  onConnect: (form: { account_label: string }) => Promise<boolean>;
   onDisconnect: () => Promise<void>;
   onSync: () => Promise<void>;
 }) {
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [accountLabel, setAccountLabel] = useState(platform.accountLabel || "Conta principal");
-  const [partnerTag, setPartnerTag] = useState("");
-  const [clientId, setClientId] = useState("");
-  const [clientSecret, setClientSecret] = useState("");
   const isConnected = platform.status === "connected";
   const isDeveloping = platform.status === "developing";
   const supportsDirect = Boolean(PLATFORM_ID_TO_PROVIDER[platform.id]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleMagaluLogin = async () => {
+    window.open(MAGALU_LOGIN_URL, "_blank", "noopener,noreferrer");
     setSaving(true);
-    await onConnect({
-      account_label: accountLabel.trim() || "Conta principal",
-      ...(partnerTag.trim() ? { partner_tag: partnerTag.trim(), affiliate_id: partnerTag.trim() } : {}),
-      ...(clientId.trim() ? { client_id: clientId.trim() } : {}),
-      ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
-    });
+    await onConnect({ account_label: platform.accountLabel || "Conta Magalu" });
     setSaving(false);
   };
 
@@ -522,22 +517,23 @@ function IntegrationModal({
             </ul>
           </div>
           {isDeveloping || !supportsDirect ? (
-            <div className="w-full text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 rounded-md px-3 py-3 text-center">Esta integração ainda está em desenvolvimento.</div>
+            <div className="w-full text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 rounded-md px-3 py-3 text-center">Esta integração está indisponível no momento. Apenas Magazine Luiza está ativa.</div>
           ) : (
-            <form onSubmit={handleSave} className="space-y-3 pt-2 border-t border-gray-100 dark:border-gray-800">
-              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">Credenciais da API / Afiliado</p>
-              <Field label="Rótulo da conta"><input type="text" value={accountLabel} onChange={(e) => setAccountLabel(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-              <Field label={platform.id === "amazon" ? "Partner Tag (opcional)" : "ID de Afiliado / App (opcional)"}>
-                <input type="text" value={partnerTag} onChange={(e) => setPartnerTag(e.target.value)} placeholder={platform.id === "amazon" ? "sualoja-20" : "ID do afiliado"} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" />
-              </Field>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Client ID (opcional)"><input type="text" value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-                <Field label="Client Secret (opcional)"><input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder="••••••" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                <button type="submit" disabled={saving} className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors">
-                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plug className="h-3.5 w-3.5" />}
-                  {isConnected ? "Atualizar credenciais" : "Salvar e conectar"}
+            <div className="space-y-3 pt-2 border-t border-gray-100 dark:border-gray-800">
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                {isConnected
+                  ? "Sua conta Magalu está vinculada. Caso precise autenticar novamente, abra a página oficial de login da Magalu."
+                  : "Clique abaixo para abrir a tela oficial da Magalu e fazer login na sua conta."}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleMagaluLogin}
+                  disabled={saving}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+                >
+                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                  {isConnected ? "Abrir login da Magalu" : "Entrar na Magalu"}
                 </button>
                 {isConnected && (
                   <>
@@ -546,10 +542,7 @@ function IntegrationModal({
                   </>
                 )}
               </div>
-              <button type="button" onClick={() => window.open(DJANGO_INTEGRATIONS_URL, "_blank", "noopener,noreferrer")} className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 pt-1">
-                <ExternalLink className="h-3 w-3" /> Configurar fluxo OAuth completo no painel Django
-              </button>
-            </form>
+            </div>
           )}
         </div>
         <AnimatePresence>

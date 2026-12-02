@@ -20,6 +20,7 @@ import type {
   SortKey,
 } from "../../types/hotProductsTypes";
 import { getHotProducts, refreshHotProducts } from "../../services/hotProductsApi";
+import { fetchCategories } from "../../services/collectionApi";
 import { enrichProductsWithMetrics } from "../../lib/profitability";
 import {
   FiltersPanel,
@@ -46,7 +47,7 @@ const itemVars: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } },
 };
 
-const CATEGORIES = [
+const BASE_CATEGORIES = [
   "Todas",
   "Eletrônicos",
   "Casa e Cozinha",
@@ -54,11 +55,12 @@ const CATEGORIES = [
   "Esportes",
   "Livros",
   "Brinquedos",
-] as const;
-type Category = (typeof CATEGORIES)[number];
+];
+const normalizeCat = (v?: string | null) =>
+  (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const SORT_OPTIONS: readonly { value: SortKey; label: string }[] = [
-  { value: "valueScore", label: "Mais vale a pena" },
+  { value: "valueScore", label: "Mais rentavel" },
   { value: "commissionRate", label: "Maior comissão (%)" },
   { value: "commissionPerSale", label: "Maior comissão (R$)" },
   { value: "salesCount30d", label: "Mais vendidos" },
@@ -93,7 +95,8 @@ export function HotProducts({ isDark }: HotProductsProps) {
 
   const [searchInput, setSearchInput] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
-  const [activeCategory, setActiveCategory] = useState<Category>("Todas");
+  const [activeCategory, setActiveCategory] = useState<string>("Todas");
+  const [coletaCategories, setColetaCategories] = useState<string[]>([]);
   const [selectedMarketplaces, setSelectedMarketplaces] = useState<Marketplace[]>([]);
   const [sortKey, setSortKey] = useState<SortKey>("valueScore");
 
@@ -133,7 +136,27 @@ export function HotProducts({ isDark }: HotProductsProps) {
 
   useEffect(() => {
     void loadProducts();
+    let active = true;
+    fetchCategories().then((cats) => {
+      if (active && cats.length) {
+        setColetaCategories(cats.map((c) => c.name));
+      }
+    });
+    return () => { active = false; };
   }, [loadProducts]);
+
+  const categories = useMemo(() => {
+    const seen = new Set(BASE_CATEGORIES.map(normalizeCat));
+    const list = [...BASE_CATEGORIES];
+    for (const name of [...coletaCategories, ...rawProducts.map((p) => p.category)]) {
+      const key = normalizeCat(name);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        list.push(name!.trim());
+      }
+    }
+    return list;
+  }, [coletaCategories, rawProducts]);
 
   const enrichedCatalog = useMemo<ProductWithMetrics[]>(
     () => enrichProductsWithMetrics(rawProducts),
@@ -173,7 +196,7 @@ export function HotProducts({ isDark }: HotProductsProps) {
         p.marketplaceName.toLowerCase().includes(debouncedSearch);
 
       const matchesCategory =
-        activeCategory === "Todas" || p.category === activeCategory;
+        activeCategory === "Todas" || normalizeCat(p.category) === normalizeCat(activeCategory);
 
       if (!matchesSearch || !matchesCategory) return false;
 
@@ -409,10 +432,10 @@ export function HotProducts({ isDark }: HotProductsProps) {
             <select
               aria-label="Filtrar por categoria"
               value={activeCategory}
-              onChange={(e) => setActiveCategory(e.target.value as Category)}
+              onChange={(e) => setActiveCategory(e.target.value)}
               className="h-9 w-full sm:w-auto appearance-none pl-3 pr-8 text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md text-gray-700 dark:text-gray-300 shadow-2xs hover:border-gray-300 dark:hover:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors cursor-pointer"
             >
-              {CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat === "Todas" ? "Todas as categorias" : cat}
                 </option>

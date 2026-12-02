@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Search, RefreshCw, Plus, Copy, Check, Trash2, Edit2, ExternalLink, AlertCircle, Package, X, ChevronLeft, ChevronRight, Layers, Link2, SlidersHorizontal, List, LayoutGrid, ChevronDown } from "lucide-react";
 import { motion, Variants } from "framer-motion";
 import { productsApi, Product, ProductStats, ProductFilters, CreateProductInput } from "../../services/productApi";
+import { fetchCategories } from "../../services/collectionApi";
 import { ProductFormModal } from "../../components/layout/products/ProductFormModal";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
@@ -143,6 +144,25 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ isDark }) => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [categoryOptions, setCategoryOptions] = useState(CATEGORY_OPTIONS);
+
+  useEffect(() => {
+    let active = true;
+    fetchCategories().then((cats) => {
+      if (!active || !cats.length) return;
+      const seen = new Set(CATEGORY_OPTIONS.map((c) => normalizeText(c.value)));
+      const merged = [...CATEGORY_OPTIONS];
+      for (const c of cats) {
+        const key = normalizeText(c.name);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          merged.push({ value: c.name, label: c.name });
+        }
+      }
+      setCategoryOptions(merged);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => { if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) setAdvancedFiltersOpen(false); };
@@ -292,7 +312,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ isDark }) => {
 
           <div className="relative shrink-0">
             <select aria-label="Filtrar por categoria" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value, page: 1 })} className="h-9 appearance-none pl-3 pr-8 text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md text-gray-700 dark:text-gray-300 shadow-2xs hover:border-gray-300 dark:hover:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors cursor-pointer">
-              {CATEGORY_OPTIONS.map((cat) => (<option key={cat.value} value={cat.value}>{cat.label}</option>))}
+              {categoryOptions.map((cat) => (<option key={cat.value} value={cat.value}>{cat.label}</option>))}
             </select>
             <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
           </div>

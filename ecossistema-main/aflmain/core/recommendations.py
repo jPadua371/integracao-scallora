@@ -40,6 +40,23 @@ DEFAULT_MARKETPLACE_COMMISSION_RATES = {
     "AMAZON": Decimal("8.00"),
 }
 
+CATEGORY_COMMISSION_ESTIMATES: tuple[tuple[tuple[str, ...], Decimal], ...] = (
+    (("moda", "acessorio", "beleza", "perfum", "calcado", "roupa", "tenis", "vestido", "camisa", "maquiagem", "shampoo"), Decimal("9.00")),
+    (("esporte", "lazer", "brinquedo", "pet", "fitness", "trator", "peg perego", "bicicleta", "boneca", "lego", "patinete"), Decimal("7.00")),
+    (("casa", "cozinha", "quarto", "sala", "banheiro", "decoracao", "moveis", "sofa", "colchao", "panela", "cama", "mesa"), Decimal("6.50")),
+    (("livro", "papelaria", "caderno", "mochila"), Decimal("5.50")),
+    (("eletronico", "informatica", "celular", "smartphone", "tv", "audio", "notebook", "eletro", "airfryer", "geladeira", "fogao", "console", "videogame"), Decimal("4.00")),
+)
+
+
+def _category_commission_fallback(product: Produto, platform: str) -> Decimal:
+    text = normalize_text(f"{product.categoria or ''} {product.nome or ''}")
+    if text:
+        for keywords, rate in CATEGORY_COMMISSION_ESTIMATES:
+            if any(kw in text for kw in keywords):
+                return rate
+    return DEFAULT_MARKETPLACE_COMMISSION_RATES.get(platform, ZERO)
+
 
 def normalize_text(value: object) -> str:
     raw = unicodedata.normalize("NFKD", str(value or "").casefold())
@@ -75,7 +92,7 @@ def effective_commission_rate(product: Produto) -> tuple[Decimal, bool]:
             return inferred, False
 
     platform = normalize_platform(product.marketplace)
-    fallback = DEFAULT_MARKETPLACE_COMMISSION_RATES.get(platform, ZERO)
+    fallback = _category_commission_fallback(product, platform)
     return fallback, fallback > ZERO
 
 

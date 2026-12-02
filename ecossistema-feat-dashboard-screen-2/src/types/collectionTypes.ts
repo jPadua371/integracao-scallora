@@ -50,6 +50,8 @@ export interface CollectionState {
   error: string | null;
   /** Id da execução mais recente no Django (usado para buscar os logs). */
   executionId?: number | null;
+  /** Indica se a conta Magalu está conectada em Configurações. */
+  magaluConnected?: boolean;
 }
 
 export interface CollectionActionResult {
