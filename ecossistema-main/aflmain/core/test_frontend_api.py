@@ -254,16 +254,39 @@ class FrontendSettingsAndIntegrationsTests(TestCase):
         listed_after = self.client.get("/api/desktop/integrations/", **self.auth).json()
         self.assertEqual(listed_after["connections"], [])
 
-    def test_serverless_collection_guards_and_ml_antibot_report(self):
+    def test_serverless_collection_works_for_magalu_and_reports_ml_antibot(self):
         from unittest.mock import MagicMock, patch
-        from .models import Execucao
+        from .models import Execucao, Produto
+
+        sample_next_data = {
+            "props": {
+                "pageProps": {
+                    "data": {
+                        "search": {
+                            "products": [
+                                {
+                                    "available": True,
+                                    "title": "Fritadeira Elétrica Teste",
+                                    "path": "/magazinevoce/fritadeira-teste/p/abc123/ep/efri/",
+                                    "price": {"bestPrice": "299.90", "price": "399.90"},
+                                    "image": "https://a-static.mlcdn.com.br/{w}x{h}/fritadeira.jpg",
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        mag_html = f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(sample_next_data)}</script></html>'
 
         with patch.dict("os.environ", {"VERCEL": "1"}):
-            mag = post(self.client, "/api/desktop/magalu/start/", {
-                "marketplace": "magalu", "categorias": ["cozinha"],
-            }, self.token)
-            self.assertEqual(mag.status_code, 422)
-            self.assertEqual(mag.json().get("codigo"), "chrome_unavailable")
+            with patch("core.magalu_web_controlador.requests.Session.get", return_value=MagicMock(status_code=200, text=mag_html)):
+                mag = post(self.client, "/api/desktop/magalu/start/", {
+                    "marketplace": "magalu", "categorias": ["cozinha"],
+                }, self.token)
+                self.assertEqual(mag.status_code, 200, mag.content)
+                self.assertEqual(mag.json()["status"]["estado"], "finalizado")
+                self.assertEqual(Produto.objects.filter(owner=self.user, marketplace="MAGALU").count(), 1)
 
             orphan = Execucao.objects.create(owner=self.user, estado="EXECUTANDO", categorias=["cozinha"])
             st = self.client.get("/api/desktop/magalu/status/", **self.auth)

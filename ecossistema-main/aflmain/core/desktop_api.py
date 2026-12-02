@@ -545,8 +545,11 @@ def _magalu_collector():
 def _active_collector_for_user(user):
     controlador_bot = _magalu_collector()
     from .ml_controlador import controlador_ml
+    from .magalu_web_controlador import controlador_magalu_web
     if controlador_ml.esta_executando() and controlador_ml.owner_id == user.pk:
         return controlador_ml
+    if controlador_magalu_web.esta_executando() and controlador_magalu_web.owner_id == user.pk:
+        return controlador_magalu_web
     if controlador_bot is not None and controlador_bot.esta_executando() and controlador_bot.owner_id == user.pk:
         return controlador_bot
     return None
@@ -571,26 +574,41 @@ def _recover_orphaned_execution(last):
 def _magalu_status(user):
     controlador_bot = _magalu_collector()
     from .ml_controlador import controlador_ml
+    from .magalu_web_controlador import controlador_magalu_web
 
     ativo = _active_collector_for_user(user)
     if ativo is not None:
         return ativo.status()
 
     magalu_ocupado = bool(
-        controlador_bot is not None
-        and controlador_bot.esta_executando()
-        and controlador_bot.owner_id not in (None, user.pk)
+        (
+            controlador_bot is not None
+            and controlador_bot.esta_executando()
+            and controlador_bot.owner_id not in (None, user.pk)
+        )
+        or (
+            controlador_magalu_web.esta_executando()
+            and controlador_magalu_web.owner_id not in (None, user.pk)
+        )
     )
     ml_ocupado = controlador_ml.esta_executando() and controlador_ml.owner_id not in (None, user.pk)
     if magalu_ocupado and ml_ocupado:
         return {"sucesso": True, "executando": True, "estado": "ocupado", "status": "ocupado", "execucao_id": None, "progresso": {"processados": 0, "links": 0, "total": 0}}
 
+    if controlador_magalu_web.owner_id == user.pk and controlador_magalu_web.execucao_id:
+        last_db = Execucao.objects.filter(owner=user).first()
+        if not last_db or last_db.pk == controlador_magalu_web.execucao_id:
+            return controlador_magalu_web.status()
     if controlador_ml.owner_id == user.pk and controlador_ml.execucao_id:
-        return controlador_ml.status()
+        last_db = Execucao.objects.filter(owner=user).first()
+        if not last_db or last_db.pk == controlador_ml.execucao_id:
+            return controlador_ml.status()
     if controlador_bot is not None and controlador_bot.owner_id in (None, user.pk):
         status = controlador_bot.status()
         if status.get("execucao_id"):
-            return status
+            last_db = Execucao.objects.filter(owner=user).first()
+            if not last_db or last_db.pk == status.get("execucao_id"):
+                return status
 
     last = _recover_orphaned_execution(Execucao.objects.filter(owner=user).first())
     if last:
@@ -666,26 +684,23 @@ def desktop_magalu_start(request):
         return _error("Selecione ao menos uma categoria ou palavra-chave.")
 
     from .ml_controlador import controlador_ml
+    from .magalu_web_controlador import controlador_magalu_web
     controlador_bot = _magalu_collector()
 
+    use_web_magalu = False
     if marketplace == "magalu":
-        if _is_serverless() or controlador_bot is None:
-            return _error(
-                "A coleta automática da Magazine Luiza requer Google Chrome local para gerar links no MagazineVocê e não pode rodar no servidor web. Use o Mercado Livre na web ou execute o coletor localmente.",
-                422,
-                codigo="chrome_unavailable",
-            )
-        try:
-            from magalu_bot.bot import localizar_chrome
-            if not localizar_chrome():
-                return _error(
-                    "Google Chrome não encontrado no servidor para executar a coleta da Magazine Luiza. Utilize o Mercado Livre ou configure o Chrome local.",
-                    422,
-                    codigo="chrome_unavailable",
-                )
-        except Exception:
-            pass
-        controlador = controlador_bot
+        has_local_chrome = False
+        if not _is_serverless() and controlador_bot is not None:
+            try:
+                from magalu_bot.bot import localizar_chrome
+                has_local_chrome = bool(localizar_chrome())
+            except Exception:
+                has_local_chrome = False
+        if has_local_chrome:
+            controlador = controlador_bot
+        else:
+            use_web_magalu = True
+            controlador = controlador_magalu_web
     else:
         controlador = controlador_ml
 
@@ -706,7 +721,7 @@ def desktop_magalu_start(request):
         "keywords_loop": keywords_loop,
         "owner_id": request.desktop_user.pk,
     }
-    if marketplace == "mercadolivre" and _is_serverless():
+    if _is_serverless() and (marketplace == "mercadolivre" or use_web_magalu):
         start_kwargs["run_sync"] = True
 
     started = controlador.iniciar(**start_kwargs)
@@ -718,15 +733,19 @@ def desktop_magalu_start(request):
 def _magalu_action(request, action):
     if request.method != "POST":
         return _error("Use POST.", 405)
-    from magalu_bot.controlador import controlador_bot
+    controlador_bot = _magalu_collector()
     from .ml_controlador import controlador_ml
+    from .magalu_web_controlador import controlador_magalu_web
 
     user = request.desktop_user
     controlador = _active_collector_for_user(user)
     if controlador is None:
-        if (controlador_bot.esta_executando() and controlador_bot.owner_id not in (None, user.pk)) or (
-            controlador_ml.esta_executando() and controlador_ml.owner_id not in (None, user.pk)
-        ):
+        other_running = (
+            (controlador_bot is not None and controlador_bot.esta_executando() and controlador_bot.owner_id not in (None, user.pk))
+            or (controlador_magalu_web.esta_executando() and controlador_magalu_web.owner_id not in (None, user.pk))
+            or (controlador_ml.esta_executando() and controlador_ml.owner_id not in (None, user.pk))
+        )
+        if other_running:
             return _error("A execução pertence a outro usuário.", 409)
         return _error("Nenhuma coleta em execução para este usuário.", 409)
 

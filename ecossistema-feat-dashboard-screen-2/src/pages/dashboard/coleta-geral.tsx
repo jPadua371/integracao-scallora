@@ -284,7 +284,23 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
               <InfoTile label="Última execução" value={formatDateTime(state.lastRunAt)} />
             </div>
             {state.processedProducts != null && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">Produtos processados nesta execução: <span className="font-semibold text-gray-900 dark:text-gray-100">{state.processedProducts.toLocaleString("pt-BR")}</span></p>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300 mb-4 rounded-md bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 px-3 py-2">
+                <span>
+                  Produtos processados na execução:{" "}
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    {state.processedProducts.toLocaleString("pt-BR")}
+                  </span>
+                </span>
+                {state.processedProducts > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/products")}
+                    className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    Ver produtos coletados →
+                  </button>
+                )}
+              </div>
             )}
             {state.error && (
               <div className="flex items-start gap-2 text-xs rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 px-3 py-2.5 mb-4">
