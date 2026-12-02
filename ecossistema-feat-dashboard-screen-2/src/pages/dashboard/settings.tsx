@@ -262,7 +262,7 @@ function IntegrationsTab() {
     }
     await reloadIntegrations();
     setModalPlatform(null);
-    showToast(`${platform.name} salva no backend!`);
+    showToast(`${platform.name} salva com sucesso!`);
     return true;
   };
   const disconnectPlatform = async (platform: Platform) => {
@@ -642,7 +642,7 @@ function AccountTab() {
   return (
     <div className="max-w-2xl">
       <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xs space-y-5">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Seus dados cadastrais e nicho de atuação salvos no backend.</p></div>
+        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Conta e perfil</h2><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Seus dados cadastrais e nicho de atuação.</p></div>
         <Field label="Nome de exibição"><input type="text" value={prefs.displayName} onChange={(e) => setPrefs({ ...prefs, displayName: e.target.value })} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
         <Field label="E-mail"><input type="email" value={prefs.email} disabled className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/50 text-xs text-gray-500 cursor-not-allowed" /></Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -709,7 +709,7 @@ function PreferencesTab({
     setSaving(false);
     if (res.ok) {
       onSaved(res.data);
-      setToast("Preferências e metas salvas no backend!");
+      setToast("Preferências e metas salvas com sucesso!");
     } else {
       setToast(res.error);
     }
@@ -817,7 +817,7 @@ function NotificationsTab({
       setTgToken("");
       setWaToken("");
       onSaved(res.data);
-      setToast("Canais e notificações salvos no backend!");
+      setToast("Canais e notificações salvos com sucesso!");
     } else {
       setToast(res.error);
     }
@@ -830,7 +830,7 @@ function NotificationsTab({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Canais de Divulgação e Alertas</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Configure Telegram, WhatsApp e publicação automática sincronizados com o Django.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Configure Telegram, WhatsApp e publicação automática.</p>
           </div>
           {serverNotifs && serverNotifs.unread_notifications > 0 && (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-[11px] font-semibold">
@@ -936,7 +936,7 @@ function SecurityTab({
             <Shield className="h-5 w-5 text-blue-500" />
             <div>
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Segurança e Sessões</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Status em tempo real da proteção da sua conta no backend Django.</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Status em tempo real da proteção da sua conta.</p>
             </div>
           </div>
           {security && (
@@ -954,7 +954,7 @@ function SecurityTab({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/50 px-4 py-3 text-xs">
               <span className="text-gray-600 dark:text-gray-400">Versão de segurança de tokens: <strong className="text-gray-900 dark:text-gray-100">v{security?.security_version ?? 0}</strong></span>
               <button type="button" onClick={() => window.open(djangoSecurityUrl, "_blank", "noopener,noreferrer")} className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold hover:underline">
-                <ExternalLink className="h-3.5 w-3.5" /> Configurar 2FA no Django
+                <ExternalLink className="h-3.5 w-3.5" /> Configurar 2FA
               </button>
             </div>
 
