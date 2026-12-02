@@ -21,11 +21,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Em desenvolvimento, use o .env local criado por scripts/configurar_local.py.
 # Em produção, DEBUG deve ser False, SECRET_KEY forte e ALLOWED_HOSTS explícito.
+_IS_VERCEL = os.environ.get('VERCEL', '').strip() == '1'
 DEBUG = config('DEBUG', default=False, cast=bool)
-SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config('SECRET_KEY', default='')
 if not SECRET_KEY.strip():
     from django.core.exceptions import ImproperlyConfigured
-    raise ImproperlyConfigured('SECRET_KEY vazia. Execute scripts/configurar_local.py ou configure a chave no ambiente.')
+    raise ImproperlyConfigured('SECRET_KEY vazia. Execute scripts/configurar_local.py ou configure SECRET_KEY no ambiente (ex.: Vercel Environment Variables).')
 # Origens do front React autorizadas a chamar /api/desktop/* (separadas por vírgula).
 CORS_ALLOWED_ORIGINS = [o.strip() for o in config('CORS_ALLOWED_ORIGINS', default='').split(',') if o.strip()]
 ALLOWED_HOSTS = [host.strip() for host in config('ALLOWED_HOSTS', default='127.0.0.1,localhost').split(',') if host.strip()]
@@ -42,7 +43,7 @@ DESKTOP_API_SIGNING_KEY = config('DESKTOP_API_SIGNING_KEY', default='')
 DESKTOP_API_TOKEN_MAX_AGE = config('DESKTOP_API_TOKEN_MAX_AGE', default=2592000, cast=int)
 AUTOMATION_INTERVAL_SECONDS = config('AUTOMATION_INTERVAL_SECONDS', default=900, cast=int)
 # Diretório base para importações automáticas locais do ROI Manager.
-ROI_INBOX_DIR = config('ROI_INBOX_DIR', default=str(BASE_DIR / 'data' / 'inbox'))
+ROI_INBOX_DIR = config('ROI_INBOX_DIR', default=('/tmp/inbox' if _IS_VERCEL else str(BASE_DIR / 'data' / 'inbox')))
 
 # Integração de tráfego pago (Meta Ads). O token da Meta usa uma chave Fernet
 # exclusiva, independente de SECRET_KEY e CREDENTIAL_ENCRYPTION_KEY.
@@ -139,7 +140,7 @@ if CHANNEL_REDIS_URL:
         }
     }
 else:
-    if not DEBUG and not config('CHANNEL_LAYER_ALLOW_INMEMORY', default=False, cast=bool):
+    if not DEBUG and not config('CHANNEL_LAYER_ALLOW_INMEMORY', default=_IS_VERCEL, cast=bool):
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured('CHANNEL_REDIS_URL é obrigatório em produção para WebSocket distribuído.')
     CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
@@ -161,10 +162,11 @@ if not _database_url:
     _database_url = f"sqlite:///{os.path.join(BASE_DIR, 'db.sqlite3')}"
 DATABASES = {'default': dj_database_url.parse(
     _database_url,
-    conn_max_age=config('DB_CONN_MAX_AGE', default=600, cast=int),
+    conn_max_age=config('DB_CONN_MAX_AGE', default=(0 if _IS_VERCEL else 600), cast=int),
     conn_health_checks=True,
 )}
-if config('DATABASE_POOLER_TRANSACTION_MODE', default=False, cast=bool):
+_is_pooler_6543 = ':6543/' in _database_url
+if config('DATABASE_POOLER_TRANSACTION_MODE', default=(_IS_VERCEL and _is_pooler_6543), cast=bool):
     DATABASES['default'].setdefault('OPTIONS', {})['prepare_threshold'] = None
     DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
@@ -201,10 +203,10 @@ AUTH_PASSWORD_VALIDATORS.append({
 
 # Uploads de fotos de perfil.
 MEDIA_URL = '/media/'
-MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
+MEDIA_ROOT = Path(config('MEDIA_ROOT', default=('/tmp/media' if _IS_VERCEL else str(BASE_DIR / 'media'))))
 
 # Relatórios PDF ficam fora de MEDIA_ROOT e não recebem URL pública.
-REPORTS_PRIVATE_ROOT = Path(config('REPORTS_PRIVATE_ROOT', default=str(BASE_DIR / 'private_reports'))).resolve()
+REPORTS_PRIVATE_ROOT = Path(config('REPORTS_PRIVATE_ROOT', default=('/tmp/private_reports' if _IS_VERCEL else str(BASE_DIR / 'private_reports')))).resolve()
 REPORTS_PROCESS_INLINE = config('REPORTS_PROCESS_INLINE', default=True, cast=bool)
 
 
@@ -242,11 +244,11 @@ STORAGES = {
 # E-mail usado para recuperação de bloqueio de login.
 # Em desenvolvimento, o backend padrão imprime no console. Em produção,
 # configure SMTP e forneça as credenciais apenas por variáveis de ambiente.
+EMAIL_HOST = config('EMAIL_HOST', default='')
 EMAIL_BACKEND = config(
     'EMAIL_BACKEND',
-    default=('django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend'),
+    default=('django.core.mail.backends.console.EmailBackend' if (DEBUG or (_IS_VERCEL and not EMAIL_HOST)) else 'django.core.mail.backends.smtp.EmailBackend'),
 )
-EMAIL_HOST = config('EMAIL_HOST', default='')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
