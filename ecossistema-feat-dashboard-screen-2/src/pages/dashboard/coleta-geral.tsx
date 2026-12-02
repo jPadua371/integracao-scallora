@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Store, Check, X, Play, Pause, Square, RotateCcw, Plus, Loader2,
+  Store, Check, X, Play, Pause, Square, RotateCcw, Plus, Loader2, Trash2,
   AlertTriangle, CheckCircle2, Info, Tag as TagIcon, Repeat, Sparkles, Clock, Zap, Layers,
 } from "lucide-react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import type { Category, CollectionActionResult, CollectionLog, CollectionState, LogLevel, Marketplace, MarketplaceStatus, NewCategoryInput } from "../../types/collectionTypes";
-import { createCategory, fetchCategories, fetchCollectionLogs, fetchCollectionState, fetchMarketplaces, pauseCollection, resumeCollection, startCollection, stopCollection } from "../../services/collectionApi";
+import { createCategory, deleteCategory, fetchCategories, fetchCollectionLogs, fetchCollectionState, fetchMarketplaces, pauseCollection, resumeCollection, startCollection, stopCollection } from "../../services/collectionApi";
 import { fetchIntegrations } from "../../services/metricsApi";
 import { getToken } from "../../services/djangoClient";
 import { NotificationPopover } from "../../components/ui/notification-popover";
@@ -192,6 +192,18 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
     return { ok: true as const, warning: "Não foi possível salvar a categoria no servidor — ela existe só nesta sessão e a coleta exigirá um template configurado no painel." };
   };
 
+  const handleDeleteCategory = async (id: string) => {
+    const ok = await deleteCategory(id);
+    if (ok) {
+      setCategories((prev) => prev.filter((c) => c.id !== id));
+      setState((prev) => ({ ...prev, categoryIds: prev.categoryIds.filter((cid) => cid !== id) }));
+    } else {
+      // Caso seja uma categoria local apenas da sessão
+      setCategories((prev) => prev.filter((c) => c.id !== id || c.isNative));
+      setState((prev) => ({ ...prev, categoryIds: prev.categoryIds.filter((cid) => cid !== id) }));
+    }
+  };
+
   const magaluConnected = Boolean(state.magaluConnected);
   const selectedMarketplace = useMemo(() => marketplaces.find((m) => m.id === state.marketplaceId) ?? null, [marketplaces, state.marketplaceId]);
   const canStart = magaluConnected && (state.status === "idle" || state.status === "error") && state.marketplaceId !== null && state.categoryIds.length > 0;
@@ -299,11 +311,22 @@ export function ColetaGeral({ isDark }: ColetaGeralProps) {
                       </div>
                     </div>
                   </button>
-                  <div className="mt-3 pt-2 border-t border-gray-100 dark:border-gray-800">
+                  <div className="mt-3 pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
                     <button type="button" onClick={() => toggleLoop(c.id)} title={c.loop ? "Loop ativo" : "Ativar loop"} className={`inline-flex items-center gap-1 text-[10px] font-medium rounded-md px-2 py-0.5 transition-colors focus:outline-none ${c.loop ? "bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"}`}>
                       <Repeat className="h-3 w-3" />
                       <span>Loop {c.loop ? "on" : "off"}</span>
                     </button>
+                    {!c.isNative && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(c.id)}
+                        title={`Excluir categoria ${c.name}`}
+                        aria-label={`Excluir categoria ${c.name}`}
+                        className="p-1 rounded-md text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors focus:outline-none"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

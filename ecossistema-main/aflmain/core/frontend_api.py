@@ -184,8 +184,21 @@ def frontend_categories(request):
                 for t in personalizadas
             ],
         })
+    if request.method == "DELETE":
+        body = _json_body(request) or {}
+        raw_id = request.GET.get("id") or request.GET.get("chave") or body.get("id") or body.get("chave")
+        chave = normalizar_chave(raw_id)
+        if not chave:
+            return _error("Informe a categoria para excluir.")
+        deleted, _ = TemplateOferta.objects.filter(
+            owner=user, tipo="KEYWORD", chave=chave, nativo=False
+        ).delete()
+        if not deleted:
+            return _error("Categoria personalizada não encontrada.", 404)
+        return JsonResponse({"sucesso": True, "id": chave})
+
     if request.method != "POST":
-        return _error("Use GET ou POST.", 405)
+        return _error("Use GET, POST ou DELETE.", 405)
 
     data = _json_body(request)
     if data is None:

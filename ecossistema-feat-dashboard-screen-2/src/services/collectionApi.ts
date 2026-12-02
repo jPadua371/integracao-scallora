@@ -126,6 +126,13 @@ export async function createCategory(input: NewCategoryInput): Promise<Category 
   return { id: String(res.data.id), name: String(res.data.name ?? input.name), isNative: false, loop: false, keywords: input.keywords };
 }
 
+export async function deleteCategory(id: string): Promise<boolean> {
+  const res = await djangoRequest<any>(`/api/desktop/categories/?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  return res.ok;
+}
+
 /* ============================================================
    LEITURA
    ============================================================ */
