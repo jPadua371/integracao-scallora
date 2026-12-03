@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Liberar bloqueio — Scallora</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/auth-ui.css' %}">
+  <link rel="stylesheet" href="{% static 'core/ui-loader.css' %}">
+</head>
+<body class="auth-page">
+  <div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+  <main class="auth-layout">
+    <section class="auth-story" aria-label="Recuperação de acesso"><a href="{% url 'index' %}" class="auth-brand">Scallora</a><div class="auth-story-copy"><span class="auth-eyebrow">Recuperação segura</span><h1>Libere o <span>bloqueio.</span></h1><p>Enviaremos um link temporário ao e-mail da conta quando houver um bloqueio ativo.</p></div></section>
+    <section class="auth-card-wrap">
+      <a class="auth-top-link mb-4" href="{% url 'login' %}">Voltar para o login</a>
+      <div class="auth-card">
+        <h2>Solicitar liberação</h2><p class="auth-card-intro">Informe o e-mail cadastrado ou o identificador de login da conta.</p>
+        {% if messages %}{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} py-2" role="alert">{{ message }}</div>{% endfor %}{% endif %}
+        <form method="post" autocomplete="off">{% csrf_token %}<div class="mb-4"><label for="email" class="form-label">E-mail ou usuário</label><input type="text" name="email" id="email" class="form-control" maxlength="254" autocomplete="username" required autofocus></div><button type="submit" class="auth-primary">Solicitar por e-mail</button></form>
+        <p class="small text-secondary mt-3 mb-0">O link remove somente o bloqueio por tentativas. Ele não entra na conta nem substitui a senha ou o código TOTP.</p>
+      </div>
+    </section>
+  </main>
+  <script src="{% static 'core/ui-loader.js' %}"></script>
+</body>
+</html>

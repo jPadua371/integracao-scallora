@@ -1,0 +1,81 @@
+<section id="pdf-reports" class="advanced-filters mt-4 mb-4" aria-labelledby="pdfReportTitle">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <h2 class="h5 mb-1" id="pdfReportTitle">Gerar relatório em PDF</h2>
+      <p class="text-secondary small mb-0">Selecione individualmente as métricas e o recorte. O PDF usa a mesma fonte de valores da tela Avançado.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-light" href="{% url 'reports:history' %}"><i class="bi bi-clock-history me-1"></i>Histórico de relatórios</a>
+  </div>
+
+  <form method="post" action="{% url 'reports:create' %}">
+    {% csrf_token %}
+    <div class="row g-3 align-items-end mb-3">
+      <div class="col-6 col-lg-3">
+        <label class="filter-label" for="reportPeriodType">Recorte</label>
+        <select class="form-select bg-dark text-white border-secondary" id="reportPeriodType" name="period_type" required>
+          <option value="day">Dia</option>
+          <option value="week">Semana</option>
+          <option value="month" selected>Mês</option>
+          <option value="year">Ano</option>
+        </select>
+      </div>
+      <div class="col-6 col-lg-3">
+        <label class="filter-label" for="reportReferenceDate">Data de referência</label>
+        <input class="form-control bg-dark text-white border-secondary" type="date" id="reportReferenceDate" name="reference_date" value="{{ report_default_date }}" max="{{ report_max_date }}" required>
+      </div>
+      <div class="col-12 col-lg-3">
+        <label class="filter-label" for="reportPlatform">Plataforma</label>
+        <select class="form-select bg-dark text-white border-secondary" id="reportPlatform" name="report_platform">
+          <option value="">Todas as plataformas</option>
+          {% for option in dashboard_filters.platform_options %}<option value="{{ option }}" {% if dashboard_filters.platform == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-3">
+        <label class="filter-label" for="reportNiche">Nicho</label>
+        <select class="form-select bg-dark text-white border-secondary" id="reportNiche" name="report_niche">
+          <option value="">Todos os nichos</option>
+          {% for option in dashboard_filters.niche_options %}<option value="{{ option }}" {% if dashboard_filters.niche == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h3 class="h6 mb-0">Métricas incluídas</h3>
+      <span class="small text-secondary">As métricas indisponíveis também podem ser incluídas com o motivo da indisponibilidade.</span>
+    </div>
+    <div class="row g-2 mb-3">
+      {% for metric in advanced_metrics %}
+      <div class="col-12 col-sm-6 col-xl-4">
+        <label class="d-flex align-items-start gap-2 border border-secondary rounded p-2 h-100" for="reportMetric{{ forloop.counter }}">
+          <input class="form-check-input mt-1" type="checkbox" id="reportMetric{{ forloop.counter }}" name="metrics" value="{{ metric.key }}" checked>
+          <span><strong>{{ metric.full_name }}</strong><small class="d-block text-secondary">{{ metric.status_label }}</small></span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button type="submit" class="btn btn-success"><i class="bi bi-file-earmark-pdf me-1"></i>Gerar PDF</button>
+      <span class="small text-secondary">O período atual pode ser parcial quando a semana, mês ou ano ainda não terminou.</span>
+    </div>
+  </form>
+
+  {% if recent_pdf_reports %}
+  <hr class="border-secondary my-4">
+  <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h6 mb-0">Solicitações recentes</h3><a href="{% url 'reports:history' %}" class="small">Ver histórico completo</a></div>
+  <div class="table-responsive">
+    <table class="table table-dark table-sm align-middle mb-0">
+      <thead><tr><th>Período</th><th>Status</th><th>Solicitado em</th><th class="text-end">Ação</th></tr></thead>
+      <tbody>
+        {% for report in recent_pdf_reports %}
+        <tr>
+          <td>{{ report.start_date|date:'d/m/Y' }} a {{ report.end_date|date:'d/m/Y' }}</td>
+          <td>{{ report.get_status_display }}</td>
+          <td>{{ report.requested_at|date:'d/m/Y H:i' }}</td>
+          <td class="text-end">{% if report.is_downloadable %}<a class="btn btn-sm btn-outline-success" href="{% url 'reports:download' report.pk %}">Baixar</a>{% else %}<a class="btn btn-sm btn-outline-light" href="{% url 'reports:history' %}">Detalhes</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>

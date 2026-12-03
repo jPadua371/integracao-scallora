@@ -1,0 +1,180 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light" data-app-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Produtos — Scallora</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'core/ui-loader.css' %}">
+  <link rel="stylesheet" href="{% static 'core/sidebar.css' %}">
+  <style>
+    .product-card{height:100%;border:1px solid var(--ui-border);border-radius:1rem;padding:1rem;background:var(--ui-surface)}
+    .product-image{width:92px;height:92px;object-fit:contain;border-radius:.75rem;background:#fff;border:1px solid #e6eaf0;flex:0 0 92px}
+    .product-placeholder{width:92px;height:92px;display:grid;place-items:center;border-radius:.75rem;background:var(--ui-soft);color:var(--ui-muted);flex:0 0 92px}
+    .product-description{color:var(--ui-muted);font-size:.9rem;white-space:pre-line}
+    .product-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+    .product-meta-label{font-size:.76rem;color:var(--ui-muted)}
+    .product-meta-value{font-weight:650;overflow-wrap:anywhere}
+    .section-shell{border:1px solid var(--ui-border);border-radius:1rem;padding:1.1rem;background:var(--ui-surface)}
+    @media(max-width:420px){.product-image,.product-placeholder{width:70px;height:70px;flex-basis:70px}.product-meta{grid-template-columns:1fr}}
+  </style>
+</head>
+<body class="has-app-sidebar">
+  {% include "core/_sidebar.html" %}
+  <div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+  <main class="main">
+    {% include 'core/_alertas.html' %}
+    <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <div class="page-eyebrow mb-2">Catálogo e inteligência de produtos</div>
+        <h1 class="page-title h2 mb-2">Produtos</h1>
+        <p class="text-secondary mb-0">Veja os produtos registrados na sua conta e recomendações baseadas no seu nicho, plataformas e metas.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'templates_oferta' %}" class="btn btn-outline-light"><i class="bi bi-chat-square-text me-2"></i>Templates</a>
+        <a href="{% url 'coleta_geral' %}" class="btn btn-primary"><i class="bi bi-radar me-2"></i>Nova coleta</a>
+      </div>
+    </header>
+
+    <section class="row g-3 mb-4" aria-label="Resumo do catálogo">
+      <div class="col-md-4"><div class="stat-panel"><div class="stat-panel-label">Produtos no catálogo</div><div class="stat-panel-value">{{ catalogo_total }}</div><div class="section-subtitle mt-1">Registros vinculados à sua conta</div></div></div>
+      <div class="col-md-4"><div class="stat-panel"><div class="stat-panel-label">Recomendações disponíveis</div><div class="stat-panel-value">{{ recomendados_total }}</div><div class="section-subtitle mt-1">Produtos sem link afiliado registrado</div></div></div>
+      <div class="col-md-4"><div class="stat-panel"><div class="stat-panel-label">Links afiliados ativos</div><div class="stat-panel-value">{{ afiliados_ativos }}</div><div class="section-subtitle mt-1">Status OK e URL preenchida</div></div></div>
+    </section>
+
+    <section class="section-shell mb-4" aria-label="Contexto das recomendações">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <h2 class="h6 fw-bold mb-2">Seu contexto de recomendação</h2>
+          <div class="small text-secondary">
+            Nicho: <strong>{{ perfil_recomendacao.nicho|default:'não informado' }}</strong>
+            <span class="mx-2">·</span>
+            Plataformas preferidas: <strong>{% if perfil_recomendacao.plataformas_divulgacao %}{{ perfil_recomendacao.plataformas_divulgacao|join:', ' }}{% else %}não informadas{% endif %}</strong>
+          </div>
+          <div class="small text-secondary mt-1">
+            Meta de investimento: <strong>{% if perfil_recomendacao.meta_investimento_mensal != None %}R$ {{ perfil_recomendacao.meta_investimento_mensal|floatformat:2 }}{% else %}não informada{% endif %}</strong>
+            <span class="mx-2">·</span>
+            Meta de retorno: <strong>{% if perfil_recomendacao.meta_retorno_mensal != None %}R$ {{ perfil_recomendacao.meta_retorno_mensal|floatformat:2 }}{% else %}não informada{% endif %}</strong>
+          </div>
+          <p class="small text-secondary mb-0 mt-2">O score é uma ordenação explicável, não uma previsão de vendas, lucro ou elegibilidade. A meta de investimento entra apenas como referência de escala da comissão potencial; não representa orçamento atribuído ao produto.</p>
+        </div>
+        <div class="text-secondary small">{% if ultima_atualizacao %}Atualizado em {{ ultima_atualizacao|date:'d/m/Y H:i' }}{% else %}Ranking ainda não calculado{% endif %}</div>
+      </div>
+    </section>
+
+    <section class="filter-panel mb-4">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-4">
+          <label class="form-label fw-semibold" for="filtroCategoria">Nicho / categoria</label>
+          <select id="filtroCategoria" class="form-select" name="categoria">
+            <option value="">Todas as categorias</option>
+            {% for c in categorias %}<option value="{{ c }}" {% if categoria_atual == c %}selected{% endif %}>{{ c|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-4">
+          <label class="form-label fw-semibold" for="filtroMarketplace">Marketplace</label>
+          <select id="filtroMarketplace" class="form-select" name="marketplace">
+            <option value="">Todos os marketplaces</option>
+            {% for m in marketplaces %}<option value="{{ m }}" {% if marketplace_atual == m %}selected{% endif %}>{{ m|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-4 d-flex flex-wrap gap-2">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-2"></i>Filtrar</button>
+          <a class="btn btn-outline-secondary" href="{% url 'produtos_quentes' %}">Limpar</a>
+          <a class="btn btn-outline-warning" href="?categoria={{ categoria_atual|urlencode }}&marketplace={{ marketplace_atual|urlencode }}&atualizar=1"><i class="bi bi-arrow-clockwise me-2"></i>Recalcular</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="mb-5" aria-label="Recomendações personalizadas">
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div><div class="page-eyebrow">RF019</div><h2 class="h4 fw-bold mb-1">Recomendados para você</h2><p class="text-secondary mb-0 small">Produtos da sua própria base, sem link afiliado registrado, ordenados por compatibilidade com seu perfil.</p></div>
+        <span class="badge text-bg-primary">{{ produtos_quentes|length }} recomendação(ões) nesta página</span>
+      </div>
+      <div class="row g-3">
+        {% for item in produtos_quentes %}
+          {% with produto=item.produto %}
+          <div class="col-xl-6">
+            <article class="product-card">
+              <div class="d-flex align-items-start gap-3 mb-3">
+                {% if produto.imagem_url %}<img class="product-image" src="{{ produto.imagem_url }}" alt="Imagem de {{ produto.nome|default:'produto' }}" loading="lazy">{% else %}<div class="product-placeholder" aria-hidden="true"><i class="bi bi-image fs-3"></i></div>{% endif %}
+                <div class="flex-grow-1 min-w-0">
+                  <div class="d-flex flex-wrap gap-2 mb-2"><span class="badge text-bg-primary">Compatibilidade {{ item.score }}/100</span><span class="badge text-bg-secondary">{{ produto.marketplace }}</span><span class="badge text-bg-light">{{ produto.categoria|default:'Categoria não informada' }}</span></div>
+                  <h3 class="h6 fw-bold mb-1">{{ produto.nome|default:'Produto sem nome' }}</h3>
+                  {% if produto.descricao_exibicao %}<p class="product-description mb-0">{{ produto.descricao_exibicao }}</p>{% else %}<p class="product-description mb-0">Descrição não informada pela origem.</p>{% endif %}
+                </div>
+              </div>
+              <p class="small text-secondary mb-3"><strong>Por que foi recomendado?</strong> {{ item.motivo }}</p>
+              <div class="product-meta border-top pt-3 mb-3" style="border-color:var(--ui-border)!important">
+                <div><div class="product-meta-label">Preço informado</div><div class="product-meta-value">{% if produto.preco_atual != None %}R$ {{ produto.preco_atual|floatformat:2 }}{% else %}Não informado{% endif %}</div></div>
+                <div><div class="product-meta-label">Comissão potencial por venda</div><div class="product-meta-value">{% if produto.comissao_potencial != None %}R$ {{ produto.comissao_potencial|floatformat:2 }}{% elif produto.comissao_sem_base %}Não calculável{% else %}Não informada{% endif %}</div><div class="product-meta-label">{{ produto.comissao_origem }} · não é lucro líquido</div></div>
+                <div><div class="product-meta-label">Vendas registradas</div><div class="product-meta-value">{% if produto.vendas_informadas %}{{ produto.vendas_count }}{% else %}Sem dado de vendas{% endif %}</div></div>
+                <div><div class="product-meta-label">Preço anterior</div><div class="product-meta-value">{% if produto.preco_anterior != None %}R$ {{ produto.preco_anterior|floatformat:2 }}{% else %}Não informado{% endif %}</div></div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ produto.url_produto }}" target="_blank" rel="noopener noreferrer">Ver produto de origem</a>
+                {% if produto.is_amazon and produto.asin_amazon %}
+                  {% if amazon_connected %}<form method="post" action="{% url 'integrations:generate_amazon_link' produto.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">Gerar link Amazon</button></form>
+                  {% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'integrations:dashboard' %}">Conectar Amazon</a>{% endif %}
+                {% elif produto.is_amazon %}<span class="small text-secondary align-self-center">URL sem ASIN identificável; use a página oficial da Amazon Associates manualmente.</span>
+                {% else %}<span class="small text-secondary align-self-center">Afiliação manual no portal do marketplace; sem geração automática validada no Scallora.</span>{% endif %}
+              </div>
+            </article>
+          </div>
+          {% endwith %}
+        {% empty %}
+          <div class="col-12"><div class="empty-state"><div class="fs-2 mb-3"><i class="bi bi-stars"></i></div><h3 class="h5 fw-bold mb-2">Ainda não há recomendações disponíveis</h3><p class="mb-3">Registre produtos na coleta e informe nicho/plataformas em seu perfil. Produtos com qualquer link afiliado registrado não aparecem nesta lista, inclusive links ainda em revisão.</p><a href="{% url 'coleta_geral' %}" class="btn btn-primary">Registrar produtos</a></div></div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section aria-label="Catálogo completo da conta">
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3"><div><div class="page-eyebrow">RFXXX — identificador provisório</div><h2 class="h4 fw-bold mb-1">Seu catálogo</h2><p class="text-secondary mb-0 small">Produtos registrados na sua conta, incluindo os já afiliados.</p></div><span class="badge text-bg-secondary">{{ catalogo_pagina.start_index }}–{{ catalogo_pagina.end_index }} de {{ catalogo_filtrado_total }} produto(s) filtrado(s)</span></div>
+      <div class="row g-3">
+        {% for produto in catalogo_produtos %}
+          <div class="col-xl-6">
+            <article class="product-card">
+              <div class="d-flex align-items-start gap-3 mb-3">
+                {% if produto.imagem_url %}<img class="product-image" src="{{ produto.imagem_url }}" alt="Imagem de {{ produto.nome|default:'produto' }}" loading="lazy">{% else %}<div class="product-placeholder" aria-hidden="true"><i class="bi bi-image fs-3"></i></div>{% endif %}
+                <div class="flex-grow-1 min-w-0">
+                  <div class="d-flex flex-wrap gap-2 mb-2"><span class="badge {% if produto.afiliacao_ativa %}text-bg-success{% elif produto.tem_link_afiliado %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{% if produto.afiliacao_ativa %}Afiliado ativo{% elif produto.tem_link_afiliado %}Link em revisão{% else %}Sem link afiliado{% endif %}</span><span class="badge text-bg-light">{{ produto.marketplace }}</span></div>
+                  <h3 class="h6 fw-bold mb-1">{{ produto.nome|default:'Produto sem nome' }}</h3>
+                  {% if produto.descricao_exibicao %}<p class="product-description mb-0">{{ produto.descricao_exibicao }}</p>{% else %}<p class="product-description mb-0">Descrição não informada pela origem.</p>{% endif %}
+                </div>
+              </div>
+              <div class="product-meta border-top pt-3 mb-3" style="border-color:var(--ui-border)!important">
+                <div><div class="product-meta-label">Preço</div><div class="product-meta-value">{% if produto.preco_atual != None %}R$ {{ produto.preco_atual|floatformat:2 }}{% else %}Não informado{% endif %}</div></div>
+                <div><div class="product-meta-label">Comissão potencial por venda</div><div class="product-meta-value">{% if produto.comissao_potencial != None %}R$ {{ produto.comissao_potencial|floatformat:2 }}{% elif produto.comissao_sem_base %}Não calculável{% else %}Não informada{% endif %}</div><div class="product-meta-label">{{ produto.comissao_origem }} · não é lucro líquido</div></div>
+                <div><div class="product-meta-label">Vendas registradas</div><div class="product-meta-value">{% if produto.vendas_informadas %}{{ produto.vendas_count }}{% else %}Sem dado de vendas{% endif %}</div></div>
+                <div><div class="product-meta-label">Categoria</div><div class="product-meta-value">{{ produto.categoria|default:'Não informada' }}</div></div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ produto.url_produto }}" target="_blank" rel="noopener noreferrer">Ver produto de origem</a>
+                {% if produto.afiliacao_ativa %}<a class="btn btn-sm btn-success" href="{{ produto.afiliado_atual.link_afiliado }}" target="_blank" rel="noopener noreferrer">Abrir link afiliado</a>
+                {% elif produto.tem_link_afiliado %}<span class="small text-warning align-self-center">Link existente aguardando validação; nenhuma nova afiliação foi iniciada.</span>
+                {% elif produto.is_amazon and produto.asin_amazon %}{% if amazon_connected %}<form method="post" action="{% url 'integrations:generate_amazon_link' produto.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">Gerar link Amazon</button></form>{% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'integrations:dashboard' %}">Conectar Amazon</a>{% endif %}
+                {% elif produto.is_amazon %}<span class="small text-secondary align-self-center">URL sem ASIN identificável; use a página oficial manualmente.</span>
+                {% else %}<span class="small text-secondary align-self-center">Geração manual no portal do marketplace.</span>{% endif %}
+              </div>
+            </article>
+          </div>
+        {% empty %}
+          <div class="col-12"><div class="empty-state"><h3 class="h5 fw-bold">Seu catálogo ainda está vazio</h3><p class="mb-3">Execute uma coleta ou registre produtos por uma integração suportada.</p><a href="{% url 'coleta_geral' %}" class="btn btn-primary">Ir para coleta</a></div></div>
+        {% endfor %}
+      </div>
+      {% if catalogo_pagina.has_other_pages %}
+        <nav class="d-flex justify-content-between align-items-center gap-3 mt-4" aria-label="Paginação do catálogo">
+          <span class="small text-secondary">Página {{ catalogo_pagina.number }} de {{ catalogo_pagina.paginator.num_pages }}</span>
+          <div class="d-flex gap-2">
+            {% if catalogo_pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?categoria={{ categoria_atual|urlencode }}&marketplace={{ marketplace_atual|urlencode }}&pagina_catalogo={{ catalogo_pagina.previous_page_number }}">Anterior</a>{% endif %}
+            {% if catalogo_pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?categoria={{ categoria_atual|urlencode }}&marketplace={{ marketplace_atual|urlencode }}&pagina_catalogo={{ catalogo_pagina.next_page_number }}">Próxima</a>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    </section>
+  </main>
+  <script src="{% static 'core/ui-loader.js' %}"></script>
+</body>
+</html>

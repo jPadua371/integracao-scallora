@@ -1,0 +1,125 @@
+{% load static integration_tags %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light" data-app-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Central de Integrações — Scallora</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'core/ui-loader.css' %}"><link rel="stylesheet" href="{% static 'core/sidebar.css' %}">
+  <link rel="stylesheet" href="{% static 'integrations/integrations.css' %}">
+</head>
+<body class="has-app-sidebar">
+  {% include "core/_sidebar.html" %}
+  <div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+  <main class="main integrations-main">
+    {% include 'core/_alertas.html' %}
+    <header class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3">
+      <div>
+        <div class="page-eyebrow mb-2">Marketplaces e dados externos</div>
+        <h1 class="page-title h2 mb-2">Central de Integrações</h1>
+        <p class="text-secondary mb-0">Conexões, permissões, importações históricas e histórico de sincronização. Cada operação informa o que a API realmente permite.</p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'integrations:credentials_settings' %}"><i class="bi bi-key me-2"></i>Configurar APIs externas</a>
+    </header>
+
+    <section class="alert alert-info mt-3" role="note">
+      <strong>Privacidade e segurança:</strong> credenciais e tokens são criptografados no banco com isolamento por usuário/conta. Cadastre ou atualize cada conta em <a href="{% url 'integrations:credentials_settings' %}">Configurações de APIs externas</a>. O Scallora não solicita a senha da sua loja.
+    </section>
+
+    <section class="row g-3 mt-1" aria-label="Conexões disponíveis">
+      {% for provider, info in providers.items %}
+        {% with connection=connections|get_item:provider tutorial=tutorials|get_item:provider %}
+        <div class="col-xl-6">
+          <article class="integration-card h-100">
+            <div class="d-flex align-items-start justify-content-between gap-3">
+              <div>
+                <div class="integration-kicker">Marketplace</div>
+                <h2 class="h5 mb-1">{{ info.label }}</h2>
+                <p class="small text-secondary mb-0">{{ info.auth }}</p>
+              </div>
+              {% if connection.status == 'connected' %}<span class="badge text-bg-success">Conectada</span>
+              {% elif connection.status == 'reauth_required' %}<span class="badge text-bg-warning">Reconexão necessária</span>
+              {% elif connection.status == 'error' %}<span class="badge text-bg-danger">Erro</span>
+              {% elif connection.status == 'revoked' %}<span class="badge text-bg-secondary">Revogada</span>
+              {% elif connection.status == 'pending' %}<span class="badge text-bg-info">Pendente</span>
+              {% else %}<span class="badge text-bg-secondary">Não conectada</span>{% endif %}
+            </div>
+            <p class="small mt-3 mb-2">{{ info.note }}</p>
+            {% if tutorial %}
+              <details class="integration-tutorial mb-3">
+                <summary>{{ tutorial.title }} — passo a passo</summary>
+                <ol class="small mt-2 mb-2">
+                  {% for step in tutorial.steps %}<li class="mb-2">{{ step }}</li>{% endfor %}
+                </ol>
+                {% if tutorial.references %}<div class="small d-flex flex-wrap gap-3">{% for reference in tutorial.references %}<a href="{{ reference.url }}" target="_blank" rel="noopener noreferrer">{{ reference.label }}</a>{% endfor %}</div>{% endif %}
+                {% if tutorial.notice %}<p class="small text-warning-emphasis mt-2 mb-0">{{ tutorial.notice }}</p>{% endif %}
+              </details>
+            {% endif %}
+            <div class="integration-capabilities small mb-3">
+              <span class="{% if info.catalog %}text-success{% else %}text-secondary{% endif %}"><i class="bi bi-{% if info.catalog %}check-circle{% else %}dash-circle{% endif %}"></i> Catálogo</span>
+              <span class="{% if info.affiliate_link %}text-success{% else %}text-secondary{% endif %}"><i class="bi bi-{% if info.affiliate_link %}check-circle{% else %}dash-circle{% endif %}"></i> Link afiliado</span>
+              <span class="{% if info.history_api %}text-success{% else %}text-secondary{% endif %}"><i class="bi bi-{% if info.history_api %}check-circle{% else %}dash-circle{% endif %}"></i> {{ info.history_label|default:'Histórico API' }}</span>
+            </div>
+            <p class="small text-warning-emphasis mb-3">{{ info.test_status }}</p>
+            <p class="small text-secondary mb-2">Gerencie credenciais, múltiplas contas, ativação e OAuth na área de Configurações de APIs externas.</p>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'integrations:credentials_settings' %}">Gerenciar contas e credenciais</a>
+            {% if info.docs %}<div class="small mt-3"><a href="{{ info.docs }}" target="_blank" rel="noopener noreferrer">Referência oficial / instruções do provedor</a></div>{% endif %}
+          </article>
+        </div>
+        {% endwith %}
+      {% endfor %}
+    </section>
+
+    <section class="integration-card mt-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2"><h2 class="h5 mb-0">Contas conectadas e cadastradas</h2><a href="{% url 'integrations:credentials_settings' %}">Gerenciar contas</a></div>
+      <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Provedor</th><th>Conta</th><th>Status</th><th>Ativa</th><th>Último uso</th><th>Ações</th></tr></thead><tbody>
+      {% for item in connection_rows %}<tr><td>{{ item.get_provider_display }}</td><td>{{ item.account_label|default:item.external_account_id|default:item.pk }}</td><td>{{ item.get_status_display }}</td><td>{% if item.is_active %}Sim{% else %}Não{% endif %}</td><td>{{ item.last_used_at|date:"d/m/Y H:i"|default:"—" }}</td><td class="text-nowrap">
+        {% if item.provider == 'mercado_livre' or item.provider == 'magalu' %}<a class="btn btn-outline-success btn-sm" href="{% url 'integrations:oauth_start' item.provider item.pk %}">OAuth</a>{% endif %}
+        {% if item.status == 'connected' %}<form method="post" action="{% url 'integrations:validate' item.provider item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-primary btn-sm" type="submit">Validar</button></form>{% endif %}
+        {% if item.provider == 'magalu' and item.status == 'connected' %}<form method="post" action="{% url 'integrations:magalu_sync' item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm" type="submit">Sincronizar</button></form>{% endif %}
+        {% if item.status == 'connected' %}<form method="post" action="{% url 'integrations:disconnect' item.provider item.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" type="submit">Desconectar</button></form>{% endif %}
+      </td></tr>{% empty %}<tr><td colspan="6" class="text-secondary">Nenhuma conta cadastrada. Use Configurar APIs externas.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <section class="integration-card mt-4">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div><h2 class="h5 mb-1">Importar histórico de comissões</h2><p class="small text-secondary mb-0">Use CSV ou XLSX no modelo Scallora. Um ID externo estável por linha é obrigatório para evitar duplicidade.</p></div>
+        <a class="btn btn-outline-primary btn-sm" href="{% static 'integrations/modelo_importacao_historica.csv' %}" download>Baixar modelo CSV</a>
+      </div>
+      <form method="post" action="{% url 'integrations:history_preview' %}" enctype="multipart/form-data" class="row g-2 align-items-end mt-2">
+        {% csrf_token %}
+        <div class="col-md-3"><label class="form-label" for="provider">Marketplace de origem</label><select class="form-select" id="provider" name="provider" required><option value="">Selecione</option><option value="amazon">Amazon</option><option value="magalu">Magalu</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select></div>
+        <div class="col-md-6"><label class="form-label" for="historyFile">Arquivo CSV/XLSX</label><input class="form-control" type="file" id="historyFile" name="file" accept=".csv,.xlsx" required></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Gerar prévia</button></div>
+      </form>
+      <p class="small text-secondary mt-3 mb-0">A importação atual aceita somente valores em BRL, porque o modelo LTV não armazena moeda. Isso não converte dados de outras moedas. Arquivos nativos de cada marketplace precisam ser normalizados para o modelo acima; não são reconhecidos automaticamente nesta versão.</p>
+      {% if preview_batch and preview_run %}
+        <hr><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><strong>Prévia #{{ preview_run.pk }}</strong> · {{ preview_batch.filename }} · {{ preview_batch.total_rows }} linha(s) · {{ preview_run.error_items }} com erro</div>
+          {% if preview_run.error_items == 0 %}<form method="post" action="{% url 'integrations:history_confirm' preview_run.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm" type="submit">Confirmar importação</button></form>{% else %}<span class="badge text-bg-warning">Corrija o arquivo e reenvie</span>{% endif %}
+        </div>
+        <div class="table-responsive mt-3"><table class="table table-sm align-middle"><thead><tr><th>Linha</th><th>ID externo</th><th>Valor</th><th>Moeda</th><th>Data</th><th>Status</th><th>Validação</th></tr></thead><tbody>
+        {% for row in preview_batch.preview_json|slice:":20" %}<tr><td>{{ row.line }}</td><td>{{ row.external_id|default:"—" }}</td><td>{{ row.amount|default:"—" }}</td><td>{{ row.currency|default:"—" }}</td><td>{{ row.sale_date|default:"—" }}</td><td>{{ row.status }}</td><td>{% if row.errors %}<span class="text-danger">{{ row.errors|join:"; " }}</span>{% else %}<span class="text-success">OK</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table></div>
+      {% endif %}
+    </section>
+
+    <section class="integration-card mt-4">
+      <h2 class="h5 mb-3">Histórico de execuções</h2>
+      <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Início</th><th>Plataforma</th><th>Operação</th><th>Status</th><th>Itens</th><th>Tempo</th><th>Detalhe</th></tr></thead><tbody>
+      {% for run in runs %}<tr><td>{{ run.started_at|date:"d/m/Y H:i:s" }}</td><td>{{ run.get_provider_display }}</td><td>{{ run.get_operation_display }}</td><td>{{ run.get_status_display }}</td><td>{{ run.total_items }}</td><td>{% if run.finished_at %}{{ run.duration_seconds }} s{% else %}—{% endif %}</td><td>{{ run.error_message|default:run.summary|default:"—"|truncatechars:100 }}</td></tr>{% empty %}<tr><td colspan="7" class="text-secondary">Nenhuma execução registrada.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+
+    <section class="integration-card mt-4">
+      <h2 class="h5 mb-3">Registros de API importados</h2>
+      <p class="small text-secondary">Pedidos Magalu são armazenados como registros de seller, sem serem convertidos em comissões LTV ou vendas de afiliado.</p>
+      <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Plataforma</th><th>Tipo</th><th>ID externo</th><th>Status externo</th><th>Valor</th><th>Moeda</th><th>Data</th></tr></thead><tbody>
+      {% for record in recent_records %}<tr><td>{{ record.connection.get_provider_display }}</td><td>{{ record.entity_type }}</td><td>{{ record.external_id }}</td><td>{{ record.status|default:"—" }}</td><td>{{ record.amount|default:"—" }}</td><td>{{ record.currency|default:"—" }}</td><td>{{ record.occurred_at|date:"d/m/Y H:i"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="7" class="text-secondary">Nenhum registro de API sincronizado.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+    <section class="small text-secondary mt-4">O status visual de conexão indica apenas o último passo concluído (por exemplo, emissão de token ou endpoint de identidade). Não equivale a homologação de todas as operações. Consulte a matriz de capacidade, evidências e limitações da Issue 05.</section>
+  </main>
+  <script src="{% static 'core/ui-loader.js' %}"></script>
+</body></html>

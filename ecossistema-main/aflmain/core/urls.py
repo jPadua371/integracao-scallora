@@ -34,6 +34,7 @@ urlpatterns = [
     path("api/desktop/integrations/", frontend_api.frontend_integrations, name="frontend_api_integrations"),
     path("api/desktop/integrations/<int:pk>/", frontend_api.frontend_integration_detail, name="frontend_api_integration_detail"),
     path("api/desktop/settings/", frontend_api.frontend_settings, name="frontend_api_settings"),
+    path("api/desktop/dispatch/", frontend_api.frontend_dispatch, name="frontend_api_dispatch"),
     path("api/desktop/settings/devices/<int:device_id>/revoke/", frontend_api.frontend_revoke_device, name="frontend_api_revoke_device"),
     path("api/desktop/magalu/status/", desktop_api.desktop_magalu_status, name="desktop_api_magalu_status"),
     path("api/desktop/magalu/start/", desktop_api.desktop_magalu_start, name="desktop_api_magalu_start"),

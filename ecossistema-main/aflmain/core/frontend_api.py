@@ -823,3 +823,62 @@ def frontend_revoke_device(request, device_id):
         device.save(update_fields=["revoked_at"])
         SecurityEvent.objects.create(owner=user, event_type="DEVICE_REVOKED")
     return JsonResponse(_settings_payload(user))
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+@_require_desktop_token
+def frontend_dispatch(request):
+    """Dispara mensagem + produtos selecionados para o Telegram configurado do usuário."""
+    import urllib.request
+    import urllib.error
+
+    user = request.desktop_user
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    title = (data.get("title") or "").strip()
+    caption = (data.get("caption") or "").strip()
+    products = data.get("products") or []
+
+    telegram = ConfiguracaoCanal.objects.filter(owner=user, canal="TELEGRAM").first()
+    if not telegram or not telegram.token or not telegram.destino:
+        return _error("Canal Telegram não configurado (token/chat_id ausentes).", status=400)
+
+    lines = []
+    if title:
+        lines.append(f"*{title}*")
+    if caption:
+        lines.append(caption)
+    if products:
+        lines.append("\n*Produtos selecionados:*")
+        for p in products:
+            name = p.get("name") or "Produto"
+            price = p.get("price")
+            link = p.get("affiliate_link") or ""
+            price_str = f" (R$ {float(price):.2f})" if price is not None else ""
+            lines.append(f"• {name}{price_str}{f' - {link}' if link else ''}")
+
+    text = "\n".join(lines).strip() or "Nova divulgação Scallora"
+    payload = json.dumps({
+        "chat_id": telegram.destino,
+        "text": text,
+        "parse_mode": "Markdown",
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{telegram.token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        return JsonResponse({"ok": True, "telegram": body})
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        return _error(f"Erro ao enviar para o Telegram: {err_body}", status=502)
+    except Exception as exc:
+        return _error(f"Falha na conexão com Telegram: {exc}", status=502)

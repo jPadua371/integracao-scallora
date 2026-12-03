@@ -1,0 +1,29 @@
+Django>=5.2,<7
+selenium>=4.20
+webdriver-manager>=4.0
+pandas>=2.0
+openpyxl>=3.1
+python-decouple>=3.8
+dj-database-url>=2.3,<3
+psycopg[binary]>=3.2,<4
+whitenoise>=6.6
+requests>=2.32,<3
+beautifulsoup4>=4.12
+gunicorn>=23.0
+cryptography>=44,<47
+bcrypt>=4.1,<5
+Pillow>=10,<13
+tzdata>=2024.1
+
+qrcode[pil]>=7.4,<9
+
+# Renderização de relatórios PDF privados (Issue 10).
+reportlab>=4.2,<5
+
+# ASGI / WebSocket; Redis é obrigatório em produção e opcional em desenvolvimento local.
+channels[daphne]>=4.3,<5
+channels-redis>=4.2,<5
+
+# Leitura de grupos/canais Telegram da captação de afiliados (API de usuário).
+Telethon>=1.42,<2
+httpx>=0.27,<1

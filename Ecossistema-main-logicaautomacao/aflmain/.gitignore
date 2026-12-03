@@ -1,0 +1,34 @@
+.env
+db.sqlite3
+__pycache__/
+*.pyc
+staticfiles/
+logs/
+venv/
+
+# Inicializador local (nao versionar)
+iniciar.bat
+
+# Temporarios do SQLite e caches locais
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+.pytest_cache/
+.coverage
+
+# Aplicativo desktop / PyInstaller
+desktop_app/.venv/
+desktop_app/build/
+desktop_app/dist/
+desktop_app/*.spec.bak
+**/.venv/
+desktop_app/integrations/mercado_livre/ml_session_cache/
+
+# Uploads locais de usuários (não versionar)
+media/
+
+# Relatórios PDF privados gerados localmente (não versionar)
+private_reports/
+
+# Sessão Telethon e arquivos privados da captação de afiliados
+private_data/affiliate_capture/

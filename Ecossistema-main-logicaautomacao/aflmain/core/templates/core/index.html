@@ -1,0 +1,107 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scallora — Ecossistema para afiliados</title>
+  <meta name="description" content="Organize a coleta de produtos, links de afiliado, templates de oferta e canais de divulgação em um só lugar.">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'core/auth-ui.css' %}">
+  <link rel="stylesheet" href="{% static 'core/ui-loader.css' %}">
+</head>
+<body class="landing-page">
+  <div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+  <nav class="navbar navbar-expand-lg landing-nav sticky-top py-3">
+    <div class="container">
+      <a class="navbar-brand" href="{% url 'index' %}"><span class="auth-brand-mark"><i class="bi bi-graph-up-arrow"></i></span>Scallora</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav" aria-controls="landingNav" aria-expanded="false" aria-label="Abrir navegação"><span class="navbar-toggler-icon"></span></button>
+      <div class="collapse navbar-collapse" id="landingNav">
+        <ul class="navbar-nav mx-auto my-3 my-lg-0 gap-lg-3">
+          <li class="nav-item"><a class="nav-link" href="#recursos">Recursos</a></li>
+          <li class="nav-item"><a class="nav-link" href="#fluxo">Como funciona</a></li>
+        </ul>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {% if user.is_authenticated %}
+            <span class="text-secondary small me-1">Olá, {{ user.first_name|default:user.username }}</span>
+            <a href="{% url 'home' %}" class="btn btn-outline-primary rounded-3 px-3">Abrir painel</a>
+            <a href="{% url 'coleta_geral' %}" class="btn btn-primary rounded-3 px-3">Coleta geral</a>
+          {% else %}
+            <a href="{% url 'login' %}" class="btn btn-link text-decoration-none">Entrar</a>
+            <a href="{% url 'cadastro' %}" class="btn btn-primary rounded-3 px-4">Criar conta</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <header class="landing-hero">
+    <div class="container landing-section">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-8">
+          <span class="landing-kicker mb-4"><i class="bi bi-stars me-2"></i>Organização para quem trabalha com afiliados</span>
+          <h1 class="mt-3 mb-4">Menos tarefas espalhadas. <span>Mais clareza na sua operação.</span></h1>
+          <p class="mb-4">Centralize a coleta de produtos, acompanhe links de afiliado, organize mensagens de oferta e mantenha os canais de divulgação em um só painel.</p>
+          <div class="d-flex flex-wrap gap-3">
+            {% if user.is_authenticated %}
+              <a href="{% url 'home' %}" class="btn btn-primary btn-lg px-4 rounded-3">Acessar painel <i class="bi bi-arrow-right ms-2"></i></a>
+              <a href="{% url 'coleta_geral' %}" class="btn btn-outline-primary btn-lg px-4 rounded-3">Ir para coleta</a>
+            {% else %}
+              <a href="{% url 'cadastro' %}" class="btn btn-primary btn-lg px-4 rounded-3">Criar minha conta <i class="bi bi-arrow-right ms-2"></i></a>
+              <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg px-4 rounded-3">Já tenho uma conta</a>
+            {% endif %}
+          </div>
+          <div class="d-flex flex-wrap gap-3 gap-md-4 mt-4 small text-secondary">
+            <span><i class="bi bi-check-circle-fill text-success me-2"></i>Fluxos organizados por conta</span>
+            <span><i class="bi bi-check-circle-fill text-success me-2"></i>Coleta e divulgação separadas</span>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="landing-card p-4">
+            <div class="d-flex align-items-center gap-3 mb-4"><span class="landing-icon mb-0"><i class="bi bi-grid-1x2"></i></span><div><div class="fw-bold">Painel operacional</div><small class="text-secondary">Seu trabalho em um lugar só</small></div></div>
+            <div class="d-flex align-items-center gap-3 py-3 border-top"><span class="landing-mini-icon text-primary"><i class="bi bi-radar"></i></span><div><div class="fw-semibold">Coleta Geral</div><small class="text-secondary">Categorias e palavras-chave</small></div><i class="bi bi-check-circle-fill text-success ms-auto"></i></div>
+            <div class="d-flex align-items-center gap-3 py-3 border-top"><span class="landing-mini-icon text-success"><i class="bi bi-link-45deg"></i></span><div><div class="fw-semibold">Links de afiliado</div><small class="text-secondary">Produtos e links registrados</small></div><i class="bi bi-check-circle-fill text-success ms-auto"></i></div>
+            <div class="d-flex align-items-center gap-3 py-3 border-top"><span class="landing-mini-icon text-warning"><i class="bi bi-fire"></i></span><div><div class="fw-semibold">Produtos Quentes</div><small class="text-secondary">Ranking calculado pelo sistema</small></div><i class="bi bi-check-circle-fill text-success ms-auto"></i></div>
+            <div class="small text-secondary mt-3">Os indicadores refletem os dados disponíveis na sua conta; a plataforma não garante vendas ou lucro.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section id="recursos" class="landing-section">
+    <div class="container">
+      <div class="text-center mx-auto mb-5" style="max-width:700px">
+        <span class="landing-kicker">Recursos disponíveis</span>
+        <h2 class="display-6 fw-bold mt-3 mb-3" style="letter-spacing:-.045em">Ferramentas conectadas ao que você já faz</h2>
+        <p class="text-secondary mb-0">A interface apresenta as funcionalidades que estão ligadas à operação atual da Scallora.</p>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-radar"></i></span><h3 class="h5 fw-bold">Coleta Geral</h3><p class="text-secondary mb-3">Selecione categorias nativas ou palavras-chave personalizadas e acompanhe o estado da coleta.</p><a href="{% url 'coleta_geral' %}" class="landing-card-link">Conhecer a coleta <i class="bi bi-arrow-up-right ms-1"></i></a></article></div>
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-fire"></i></span><h3 class="h5 fw-bold">Produtos</h3><p class="text-secondary mb-3">Consulte seu catálogo e recomendações personalizadas com base nas preferências e metas informadas.</p><a href="{% url 'produtos_quentes' %}" class="landing-card-link">Ver produtos <i class="bi bi-arrow-up-right ms-1"></i></a></article></div>
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-chat-square-text"></i></span><h3 class="h5 fw-bold">Templates de oferta</h3><p class="text-secondary mb-3">Organize chamadas por categoria e palavra-chave para uso nos fluxos de divulgação.</p><a href="{% url 'templates_oferta' %}" class="landing-card-link">Ver templates <i class="bi bi-arrow-up-right ms-1"></i></a></article></div>
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-thermometer-half"></i></span><h3 class="h5 fw-bold">Termômetro de Oportunidade</h3><p class="text-secondary mb-0">Veja uma estimativa geral ou personalize a leitura por categoria. Os horários são heurísticos, não previsões garantidas.</p></article></div>
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-megaphone"></i></span><h3 class="h5 fw-bold">Canais de divulgação</h3><p class="text-secondary mb-3">Configure os canais disponíveis, acompanhe alertas e diferencie falhas de divulgação da coleta.</p><a href="{% url 'configuracoes' %}" class="landing-card-link">Configurar canais <i class="bi bi-arrow-up-right ms-1"></i></a></article></div>
+        <div class="col-md-6 col-xl-4"><article class="landing-card"><span class="landing-icon"><i class="bi bi-shop"></i></span><h3 class="h5 fw-bold">Central Magalu</h3><p class="text-secondary mb-0">Acesse o fluxo de coleta implementado para o Magalu. Outros marketplaces continuam identificados como integrações futuras.</p></article></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="fluxo" class="py-5">
+    <div class="container">
+      <div class="landing-cta p-4 p-md-5 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4">
+        <div><div class="text-white-50 small text-uppercase fw-bold mb-2" style="letter-spacing:.12em">Próximo passo</div><h2 class="h2 fw-bold mb-2">Organize sua rotina de afiliado.</h2><p class="mb-0 text-white-50">Comece pelos recursos disponíveis e configure o restante conforme sua operação.</p></div>
+        <div class="d-flex flex-wrap gap-2">{% if user.is_authenticated %}<a href="{% url 'home' %}" class="btn btn-lg rounded-3 px-4">Abrir painel</a>{% else %}<a href="{% url 'cadastro' %}" class="btn btn-lg rounded-3 px-4">Criar conta</a><a href="{% url 'login' %}" class="btn btn-outline-light btn-lg rounded-3 px-4">Entrar</a>{% endif %}</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="landing-footer py-4 mt-4"><div class="container d-flex flex-wrap align-items-center justify-content-between gap-2"><a href="{% url 'index' %}" class="landing-brand-footer text-decoration-none fw-bold"><i class="bi bi-graph-up-arrow me-2"></i>Scallora</a><small>© {% now "Y" %} Scallora. Ferramentas de apoio para operações de afiliados.</small></div></footer>
+  <style>
+    .landing-mini-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:10px;background:#f1f5fb;font-size:1rem;flex:0 0 35px}.landing-card-link{color:#2563eb;text-decoration:none;font-weight:750;font-size:.84rem}.landing-card-link:hover{text-decoration:underline}.landing-brand-footer{color:#172033}.landing-page .navbar-toggler{border-color:#d6deeb}.landing-page .navbar-toggler:focus{box-shadow:0 0 0 .2rem rgba(37,99,235,.15)}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% static 'core/ui-loader.js' %}"></script>
+</body>
+</html>

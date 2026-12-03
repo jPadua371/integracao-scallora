@@ -1,0 +1,21 @@
+[project]
+name = "relay-affiliates-bot"
+version = "0.6.0"
+description = "Bot modular para captar e republicar mensagens do Telegram, com autenticação desktop, roteamento por categorias, templates e conversão configurável por marketplace."
+requires-python = ">=3.10"
+dependencies = [
+  "Telethon>=1.36,<2",
+  "httpx>=0.27,<1",
+  "python-dotenv>=1,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

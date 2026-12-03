@@ -29,6 +29,7 @@ import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
 import { fetchBackendSettings, updateBackendSettings } from "../../services/settingsApi";
+import { djangoRequest } from "../../services/djangoClient";
 import type { Product } from "../../services/productApi";
 import { moderateText } from "../../services/textModeration";
 import type { LayerResult } from "../../services/disclosureTypes";
@@ -362,12 +363,29 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
       const timeLabel = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       setLastDispatchAt(timeLabel);
       const selectedProds = activeProducts.filter((p) => selectedProductIds.includes(p.id));
-      if (selectedProds.length > 0 && autoDispatchChannels.includes("telegram")) {
-        const lines = selectedProds.map(
-          (p) => `• ${p.name}${p.price != null ? ` (R$ ${Number(p.price).toFixed(2)})` : ""}${p.affiliate_link ? ` - ${p.affiliate_link}` : ""}`
-        );
-        const text = `${title ? title + "\n\n" : ""}Produtos ativos selecionados:\n${lines.join("\n")}`;
-        window.open(`https://t.me/share/url?url=${encodeURIComponent(affiliateLink || "https://scallora.app")}&text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      let dispatchedViaBackend = false;
+      if (autoDispatchChannels.includes("telegram")) {
+        const dispatchRes = await djangoRequest("/api/desktop/dispatch/", {
+          method: "POST",
+          body: {
+            title,
+            caption,
+            products: selectedProds.map((p) => ({
+              id: p.id,
+              name: p.name,
+              price: p.price,
+              affiliate_link: p.affiliate_link || affiliateLink,
+            })),
+          },
+        }).catch(() => ({ ok: false }));
+        dispatchedViaBackend = Boolean(dispatchRes?.ok);
+        if (!dispatchedViaBackend && selectedProds.length > 0) {
+          const lines = selectedProds.map(
+            (p) => `• ${p.name}${p.price != null ? ` (R$ ${Number(p.price).toFixed(2)})` : ""}${p.affiliate_link ? ` - ${p.affiliate_link}` : ""}`
+          );
+          const text = `${title ? title + "\n\n" : ""}Produtos ativos selecionados:\n${lines.join("\n")}`;
+          window.open(`https://t.me/share/url?url=${encodeURIComponent(affiliateLink || "https://scallora.app")}&text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+        }
       }
       showToast(
         selectedProds.length > 0

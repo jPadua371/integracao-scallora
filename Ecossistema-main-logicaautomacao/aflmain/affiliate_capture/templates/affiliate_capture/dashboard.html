@@ -1,0 +1,111 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Captação de Afiliados — Scallora</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="{% static 'core/sidebar.css' %}">
+<style>
+.ac-page{max-width:1440px}.ac-card{background:#17191d;border:1px solid #343a40;border-radius:1rem}.ac-muted{color:#aab1b8}.ac-code{overflow-wrap:anywhere;font-size:.82rem}.ac-tab{scroll-margin-top:1rem}.ac-pill{font-size:.72rem}.ac-category{border:1px solid #343a40;border-radius:.85rem;padding:1rem;background:#17191d}.ac-template{white-space:pre-wrap;background:#101216;border:1px solid #343a40;border-radius:.65rem;padding:.75rem}.table-dark{--bs-table-bg:transparent}
+</style>
+</head>
+<body class="has-app-sidebar bg-black text-light">
+{% include "core/_sidebar.html" %}
+<main class="container-fluid ac-page py-4 px-3 px-xl-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div><h1 class="h2 mb-1"><i class="bi bi-send-check me-2"></i>Captação de afiliados</h1><p class="text-secondary mb-0">Leitura Telegram, roteamento por categoria e publicação pelo bot já configurado no Scallora.</p></div>
+    <span class="badge text-bg-warning">Acesso exclusivo: superuser</span>
+  </div>
+  {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
+
+  <section id="connection" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <div class="d-flex flex-wrap justify-content-between gap-3 align-items-start">
+      <div><h2 class="h5">Conexão e execução</h2><div class="small ac-muted">Leitura pela conta Telegram autenticada via Telethon; publicação pela Bot API do Scallora.</div></div>
+      <div><span id="workerStatus" class="badge {% if state.status == 'RUNNING' %}text-bg-success{% elif state.status == 'ERROR' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ state.get_status_display }}</span>{% if state.pid %}<span class="small text-secondary ms-2">PID {{ state.pid }}</span>{% endif %}</div>
+    </div>
+    {% if telegram_sender_ready %}<div class="alert alert-success py-2 mt-3 mb-0 small"><i class="bi bi-check-circle me-1"></i>Bot de publicação do Scallora está configurado e ativo.</div>{% else %}<div class="alert alert-warning py-2 mt-3 mb-0 small">Configure um bot Telegram ativo em Configurações do Scallora antes de iniciar.</div>{% endif %}
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <form method="post" action="{% url 'affiliate_capture:start_worker' %}">{% csrf_token %}<button class="btn btn-success" {% if state.status == 'RUNNING' or state.status == 'STARTING' or state.status == 'WAITING_CODE' or state.status == 'WAITING_PASSWORD' %}disabled{% endif %}><i class="bi bi-play-fill me-1"></i>Iniciar captura</button></form>
+      <form method="post" action="{% url 'affiliate_capture:stop_worker' %}">{% csrf_token %}<button class="btn btn-outline-danger" {% if state.status == 'STOPPED' %}disabled{% endif %}><i class="bi bi-stop-fill me-1"></i>Parar</button></form>
+      <form method="post" action="{% url 'affiliate_capture:request_replay' %}" class="d-flex gap-2">{% csrf_token %}<input type="number" class="form-control" name="limit" value="100" min="1" max="1000" style="width:100px"><button class="btn btn-outline-info" {% if state.status != 'RUNNING' %}disabled{% endif %}><i class="bi bi-arrow-repeat me-1"></i>Repescar links</button></form>
+    </div>
+    {% if state.status == 'WAITING_CODE' or state.status == 'WAITING_PASSWORD' %}
+      <div class="border border-warning rounded-3 p-3 mt-3">
+        <h3 class="h6">Autenticação necessária</h3>
+        <p class="small text-secondary mb-2">{% if state.status == 'WAITING_CODE' %}Informe o código recebido por {{ state.auth_delivery|default:'Telegram' }}. Não é necessariamente SMS.{% else %}Informe a senha de verificação em duas etapas do Telegram.{% endif %}</p>
+        <form method="post" action="{% url 'affiliate_capture:submit_auth' %}" class="d-flex flex-wrap gap-2">{% csrf_token %}<input class="form-control" name="auth_input" type="{% if state.status == 'WAITING_PASSWORD' %}password{% else %}text{% endif %}" autocomplete="off" placeholder="{% if state.status == 'WAITING_CODE' %}Código do Telegram{% else %}Senha 2FA{% endif %}" style="max-width:300px"><button class="btn btn-primary">Enviar</button>{% if state.status == 'WAITING_CODE' %}<button class="btn btn-outline-secondary" name="auth_action" value="resend">Solicitar outro código</button>{% endif %}<button class="btn btn-outline-danger" name="auth_action" value="cancel">Cancelar autenticação</button></form>
+      </div>
+    {% endif %}
+    {% if state.last_error %}<div class="alert alert-danger mt-3 mb-0"><strong>Último erro:</strong> {{ state.last_error }}</div>{% endif %}
+    <div class="small text-secondary mt-3">Último heartbeat: <span id="heartbeat">{{ state.last_heartbeat|default:'—' }}</span>. A repescagem inicial é executada depois que o listener de mensagens novas já está registrado; ao terminar, o worker continua monitorando.</div>
+  </section>
+
+  <nav class="nav nav-pills flex-wrap gap-2 mb-3">
+    <a class="nav-link active" href="#settings">Configuração</a><a class="nav-link" href="#sources">Origens</a><a class="nav-link" href="#destinations">Destinos</a><a class="nav-link" href="#templates">Templates</a><a class="nav-link" href="#references">Referências afiliadas</a><a class="nav-link" href="#conversions">Conversões</a><a class="nav-link" href="#logs">Logs operacionais</a>
+  </nav>
+
+  <section id="settings" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <h2 class="h5">Configuração da captação</h2>
+    <p class="small text-secondary">O hash e os segredos são criptografados no banco com CREDENTIAL_ENCRYPTION_KEY do Scallora. Deixe os campos de segredo vazios para manter os valores salvos.</p>
+    <form method="post" action="{% url 'affiliate_capture:save_settings' %}">{% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Telegram API ID</label><input class="form-control" name="telegram_api_id" value="{{ cfg.telegram_api_id }}" inputmode="numeric"></div>
+        <div class="col-md-4"><label class="form-label">Telegram API Hash {% if api_hash_saved %}<span class="badge text-bg-success">salvo</span>{% endif %}</label><input class="form-control" name="telegram_api_hash" type="password" autocomplete="new-password" placeholder="Manter salvo"></div>
+        <div class="col-md-4"><label class="form-label">Telefone leitor (formato +55...)</label><input class="form-control" name="telegram_phone" value="{{ cfg.telegram_phone }}" placeholder="+5511999999999"></div>
+        <div class="col-md-4"><label class="form-label">Modo de intervalo</label><select class="form-select" name="delay_mode"><option value="random" {% if cfg.delay_mode == 'random' %}selected{% endif %}>Aleatório entre 5 e 17 segundos</option><option value="none" {% if cfg.delay_mode == 'none' %}selected{% endif %}>Sem delay artificial</option></select></div>
+        <div class="col-md-2"><label class="form-label">Delay mínimo</label><input class="form-control" name="delay_min_seconds" type="number" min="1" max="120" value="{{ cfg.delay_min_seconds }}"></div>
+        <div class="col-md-2"><label class="form-label">Delay máximo</label><input class="form-control" name="delay_max_seconds" type="number" min="1" max="300" value="{{ cfg.delay_max_seconds }}"></div>
+        <div class="col-md-2"><label class="form-label">Repescagem (links)</label><input class="form-control" name="backfill_limit" type="number" min="1" max="1000" value="{{ cfg.backfill_limit }}"></div>
+        <div class="col-md-2 d-flex flex-column justify-content-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="auto_backfill" id="autoBackfill" {% if cfg.auto_backfill %}checked{% endif %}><label class="form-check-label" for="autoBackfill">Repescar ao iniciar</label></div><div class="form-check"><input class="form-check-input" type="checkbox" name="conversion_enabled" id="conversionEnabled" {% if cfg.conversion_enabled %}checked{% endif %}><label class="form-check-label" for="conversionEnabled">Tentar conversão</label></div></div>
+      </div>
+      <hr class="border-secondary my-4"><h3 class="h6">Credenciais de conversão opcionais</h3>
+      <div class="row g-3"><div class="col-md-4"><label class="form-label">Shopee App ID</label><input class="form-control" name="shopee_app_id" value="{{ cfg.shopee_app_id }}"></div><div class="col-md-4"><label class="form-label">Shopee App Secret {% if shopee_secret_saved %}<span class="badge text-bg-success">salvo</span>{% endif %}</label><input class="form-control" name="shopee_secret" type="password" autocomplete="new-password" placeholder="Manter salvo"></div><div class="col-md-4"><label class="form-label">Shopee Sub IDs</label><input class="form-control" name="shopee_sub_ids" value="{{ cfg.shopee_sub_ids|join:', ' }}" placeholder="telegram, cozinha"></div><div class="col-md-4"><label class="form-label">Amazon Tracking ID</label><input class="form-control" name="amazon_tracking_tag" value="{{ cfg.amazon_tracking_tag }}" placeholder="seutag-20"></div></div>
+      <button class="btn btn-primary mt-3"><i class="bi bi-save me-1"></i>Salvar configuração</button>
+    </form>
+  </section>
+
+  <section id="sources" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <div class="d-flex justify-content-between flex-wrap gap-2"><div><h2 class="h5">Origens por categoria</h2><p class="small text-secondary">Ative/desative categorias e cadastre uma ou mais origens por categoria.</p></div><form method="post" action="{% url 'affiliate_capture:add_category' %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control" name="name" placeholder="Nova categoria" required><button class="btn btn-outline-light">Criar</button></form></div>
+    <div class="row g-3 mt-1">
+      {% for category in categories %}<div class="col-xl-6"><div class="ac-category" id="category-{{ category.slug }}"><div class="d-flex align-items-center justify-content-between gap-2 mb-2"><div><strong>{{ category.name }}</strong>{% if category.is_native %}<span class="badge text-bg-secondary ms-1">Nativa</span>{% endif %}</div><form method="post" action="{% url 'affiliate_capture:toggle_category' category.id %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if category.enabled %}0{% else %}1{% endif %}"><button class="btn btn-sm {% if category.enabled %}btn-success{% else %}btn-outline-secondary{% endif %}">{% if category.enabled %}Ativa{% else %}Pausada{% endif %}</button></form></div>
+        <form method="post" action="{% url 'affiliate_capture:add_source' %}" class="row g-2">{% csrf_token %}<input type="hidden" name="category_id" value="{{ category.id }}"><div class="col-md-5"><input class="form-control form-control-sm" name="chat_ref" placeholder="@grupo, t.me/... ou -100..." required></div><div class="col-md-5"><input class="form-control form-control-sm" name="display_name" placeholder="Nome opcional da origem"></div><div class="col-md-2"><button class="btn btn-sm btn-outline-info w-100">Adicionar</button></div></form>
+        <div class="mt-3">{% for source in category.sources.all %}<div class="d-flex justify-content-between align-items-center border-top border-secondary py-2"><div class="small"><strong>{{ source.display_name|default:source.chat_ref }}</strong><div class="text-secondary ac-code">{{ source.chat_ref }}</div></div><form method="post" action="{% url 'affiliate_capture:delete_source' source.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" aria-label="Remover origem"><i class="bi bi-trash"></i></button></form></div>{% empty %}<div class="small text-secondary mt-2">Nenhuma origem cadastrada.</div>{% endfor %}</div>
+      </div></div>{% endfor %}
+    </div>
+  </section>
+
+  <section id="destinations" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <h2 class="h5">Destinos e roteamento</h2><p class="small text-secondary">Cada destino pode receber uma ou mais categorias. O token usado para publicar é o bot já configurado no Scallora.</p>
+    <form method="post" action="{% url 'affiliate_capture:add_destination' %}" class="row g-3 mb-4">{% csrf_token %}<div class="col-md-4"><label class="form-label">Nome do destino</label><input class="form-control" name="name" required placeholder="Canal Ofertas Casa"></div><div class="col-md-4"><label class="form-label">ID ou @username do canal</label><input class="form-control" name="chat_id" required placeholder="-1001234567890"></div><div class="col-md-4"><label class="form-label">Categorias que serão publicadas</label><div class="d-flex flex-wrap gap-3">{% for category in categories %}<label class="form-check"><input class="form-check-input" type="checkbox" name="category_ids" value="{{ category.id }}" {% if category.enabled %}checked{% endif %}><span class="form-check-label">{{ category.name }}</span></label>{% endfor %}</div></div><div class="col-12"><button class="btn btn-outline-info">Cadastrar destino / atualizar roteamento</button></div></form>
+    {% for destination in destinations %}<div class="border-top border-secondary py-3"><div class="d-flex justify-content-between flex-wrap gap-2"><div><strong>{{ destination.name }}</strong><div class="small text-secondary ac-code">{{ destination.chat_id }}</div><div class="small mt-1">{% for category in destination.categories.all %}<span class="badge text-bg-secondary me-1">{{ category.name }}</span>{% empty %}<span class="text-warning">Sem categorias</span>{% endfor %}</div></div><form method="post" action="{% url 'affiliate_capture:delete_destination' destination.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Remover</button></form></div></div>{% empty %}<div class="text-secondary">Nenhum destino cadastrado.</div>{% endfor %}
+  </section>
+
+  <section id="templates" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <h2 class="h5">Templates por categoria</h2><p class="small text-secondary">40 templates nativos são criados na primeira abertura. A rotação não repete consecutivamente quando existem pelo menos dois ativos. Variáveis: {product}, {link}, {price}, {price_line}, {promotion}, {promotion_line}.</p>
+    {% for category in categories %}<details class="border-top border-secondary py-3" id="templates-{{ category.slug }}"><summary class="fw-semibold">{{ category.name }} <span class="text-secondary small">({{ category.templates.count }} modelos)</span></summary><div class="mt-3">
+      <form method="post" action="{% url 'affiliate_capture:add_template' %}" class="row g-2 mb-3">{% csrf_token %}<input type="hidden" name="category_id" value="{{ category.id }}"><div class="col-md-3"><input class="form-control form-control-sm" name="name" placeholder="Nome do template" required></div><div class="col-md-7"><textarea class="form-control form-control-sm" name="body" rows="3" placeholder="Novo achado: {product}\n{price_line}\n{promotion_line}\n{link}" required></textarea></div><div class="col-md-2"><button class="btn btn-sm btn-outline-info w-100">Adicionar template</button></div></form>
+      {% for template in category.templates.all %}<div class="d-flex flex-wrap justify-content-between gap-2 border-top border-secondary pt-2 mt-2"><div class="flex-grow-1"><strong class="small">{{ template.name }}</strong>{% if template.is_native %}<span class="badge text-bg-secondary ms-1">Nativo</span>{% endif %}<pre class="ac-template mt-1 mb-0">{{ template.body }}</pre></div><form method="post" action="{% url 'affiliate_capture:toggle_template' template.id %}" class="align-self-start">{% csrf_token %}<input type="hidden" name="active" value="{% if template.active %}0{% else %}1{% endif %}"><button class="btn btn-sm {% if template.active %}btn-success{% else %}btn-outline-secondary{% endif %}">{% if template.active %}Ativo{% else %}Inativo{% endif %}</button></form></div>{% empty %}<p class="text-secondary small">Nenhum template. Sem modelos ativos, publica somente produto/preço/link.</p>{% endfor %}
+    </div></details>{% endfor %}
+  </section>
+
+  <section id="references" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <h2 class="h5">Referências afiliadas manuais</h2><p class="small text-secondary">Use links gerados no portal oficial do marketplace. A URL original e a afiliada devem pertencer ao mesmo marketplace.</p>
+    <form method="post" action="{% url 'affiliate_capture:add_reference' %}" class="row g-2 mb-3">{% csrf_token %}<div class="col-md-2"><select class="form-select" name="marketplace">{% for value,label in marketplaces %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div><div class="col-md-5"><input class="form-control" name="source_url" placeholder="URL original do produto" required></div><div class="col-md-5"><input class="form-control" name="affiliate_url" placeholder="URL afiliada gerada no portal" required></div><div class="col-12"><button class="btn btn-outline-info">Salvar referência</button></div></form>
+    <div class="table-responsive"><table class="table table-dark table-sm"><thead><tr><th>Marketplace</th><th>Produto</th><th>URL original</th><th>URL afiliada</th><th></th></tr></thead><tbody>{% for ref in references %}<tr><td>{{ ref.marketplace }}</td><td class="ac-code">{{ ref.product_key }}</td><td class="ac-code"><a href="{{ ref.source_url }}" target="_blank" rel="noopener">abrir</a></td><td class="ac-code"><a href="{{ ref.affiliate_url }}" target="_blank" rel="noopener">abrir</a></td><td><form method="post" action="{% url 'affiliate_capture:delete_reference' ref.id %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Remover</button></form></td></tr>{% empty %}<tr><td colspan="5" class="text-secondary">Nenhuma referência manual cadastrada.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+
+  <section id="conversions" class="ac-card p-3 p-lg-4 mb-4 ac-tab">
+    <h2 class="h5">Log de conversões</h2><p class="small text-secondary">Resultado individual por URL. Falha de conversão nunca bloqueia o envio da URL original.</p>
+    <div class="table-responsive"><table class="table table-dark table-sm align-middle"><thead><tr><th>Data</th><th>Marketplace</th><th>Resultado</th><th>Motivo</th><th>Original</th><th>Afiliado</th></tr></thead><tbody>{% for item in conversions %}<tr><td class="small text-nowrap">{{ item.created_at|date:'d/m H:i:s' }}</td><td>{{ item.get_marketplace_display|default:item.marketplace }}</td><td>{% if item.success %}<span class="badge text-bg-success">Convertido</span>{% else %}<span class="badge text-bg-warning">Não convertido</span>{% endif %}<div class="small text-secondary">{{ item.status }}</div></td><td class="small">{{ item.reason }}</td><td class="ac-code"><a href="{{ item.original_url }}" target="_blank" rel="noopener">abrir</a></td><td class="ac-code">{% if item.affiliate_url %}<a href="{{ item.affiliate_url }}" target="_blank" rel="noopener">abrir</a>{% else %}—{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="text-secondary">Nenhuma conversão registrada.</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+
+  <section id="logs" class="ac-card p-3 p-lg-4 mb-5 ac-tab"><h2 class="h5">Logs operacionais</h2><div class="table-responsive"><table class="table table-dark table-sm"><thead><tr><th>Data</th><th>Nível</th><th>Mensagem</th></tr></thead><tbody>{% for item in logs %}<tr><td class="small text-nowrap">{{ item.created_at|date:'d/m H:i:s' }}</td><td><span class="badge {% if item.level == 'ERROR' %}text-bg-danger{% elif item.level == 'WARNING' %}text-bg-warning{% elif item.level == 'SUCCESS' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{{ item.level }}</span></td><td class="small">{{ item.message }}</td></tr>{% empty %}<tr><td colspan="3" class="text-secondary">Sem logs.</td></tr>{% endfor %}</tbody></table></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'core/ui-loader.js' %}"></script>
+<script>
+(async function(){const target=document.getElementById('workerStatus');const heartbeat=document.getElementById('heartbeat');const labels={STOPPED:'Parado',STARTING:'Iniciando',WAITING_CODE:'Aguardando código',WAITING_PASSWORD:'Aguardando senha 2FA',RUNNING:'Monitorando',STOPPING:'Parando',ERROR:'Erro'};async function poll(){try{const r=await fetch('{% url "affiliate_capture:status_json" %}',{headers:{'X-Requested-With':'XMLHttpRequest'}});if(!r.ok)return;const d=await r.json();target.textContent=labels[d.status]||d.status;target.className='badge '+(d.status==='RUNNING'?'text-bg-success':d.status==='ERROR'?'text-bg-danger':'text-bg-secondary');if(d.last_heartbeat)heartbeat.textContent=new Date(d.last_heartbeat).toLocaleString();}catch(e){}}poll();setInterval(poll,5000)})();
+</script>
+</body></html>

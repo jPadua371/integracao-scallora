@@ -1,0 +1,132 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuração inicial — Scallora</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/auth-ui.css' %}">
+  <link rel="stylesheet" href="{% static 'core/ui-loader.css' %}">
+  <style>
+    .onboarding-shell { min-height: 100vh; display: grid; place-items: center; padding: 2rem 1rem; }
+    .onboarding-card { width: min(100%, 760px); border: 1px solid var(--bs-border-color); border-radius: 1.25rem; background: var(--bs-body-bg); box-shadow: 0 1.25rem 3.5rem rgba(20, 35, 55, .10); padding: clamp(1.25rem, 4vw, 2.5rem); }
+    .onboarding-platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .65rem; }
+    .onboarding-platforms label { display: flex; align-items: center; gap: .55rem; padding: .75rem; border: 1px solid var(--bs-border-color); border-radius: .75rem; }
+    .onboarding-platforms input { margin: 0; }
+    .experience-option { display: flex; gap: .75rem; align-items: flex-start; border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: 1rem; margin-bottom: .75rem; cursor: pointer; }
+    .experience-option input { margin-top: .25rem; }
+  </style>
+</head>
+<body class="bg-body-tertiary">
+  <div id="pageTransitionLoader"><div class="page-loader-ring"></div></div>
+  <main class="onboarding-shell">
+    <section class="onboarding-card" aria-labelledby="onboardingTitle">
+      <a href="{% url 'home' %}" class="text-decoration-none fw-semibold">Scallora</a>
+      {% if messages %}
+        {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} mt-3 mb-0" role="status">{{ message }}</div>{% endfor %}
+      {% endif %}
+
+      {% if step == "preferences" %}
+        <div class="mt-4 mb-4">
+          <span class="text-uppercase small fw-semibold text-success">Configuração inicial · 1 de 2</span>
+          <h1 id="onboardingTitle" class="h2 mt-2">Vamos definir seus objetivos</h1>
+          <p class="text-secondary mb-0">Essas informações ficam no seu perfil e podem ser alteradas depois. Preencha apenas o que já souber.</p>
+        </div>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="id_meta_investimento_mensal">{{ form.meta_investimento_mensal.label }}</label>
+              {{ form.meta_investimento_mensal }}
+              {% for error in form.meta_investimento_mensal.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="id_meta_retorno_mensal">{{ form.meta_retorno_mensal.label }}</label>
+              {{ form.meta_retorno_mensal }}
+              {% for error in form.meta_retorno_mensal.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label class="form-label">{{ form.plataformas_divulgacao.label }}</label>
+              <div class="onboarding-platforms">
+                {% for checkbox in form.plataformas_divulgacao %}<label>{{ checkbox.tag }}<span>{{ checkbox.choice_label }}</span></label>{% endfor %}
+              </div>
+              {% for error in form.plataformas_divulgacao.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="id_nicho">{{ form.nicho.label }}</label>
+              {{ form.nicho }}
+              {% for error in form.nicho.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+          </div>
+          <div class="d-flex justify-content-end mt-4">
+            <button type="submit" class="btn btn-success btn-lg">Salvar e continuar</button>
+          </div>
+        </form>
+      {% else %}
+        <div id="experienceFallback" class="py-4">
+          <div class="text-success fw-semibold small text-uppercase">Configuração inicial · 2 de 2</div>
+          <h1 id="onboardingTitle" class="h2 mt-2">Vamos escolher seu próximo passo</h1>
+          <p class="text-secondary">Você já tem experiência no mercado de afiliados?</p>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="step" value="experience">
+            <label class="experience-option">
+              <input class="form-check-input" type="radio" name="experienced" value="no" required>
+              <span><strong>Ainda não</strong><br><small class="text-secondary">Estou começando agora.</small></span>
+            </label>
+            <label class="experience-option">
+              <input class="form-check-input" type="radio" name="experienced" value="yes" required>
+              <span><strong>Sim</strong><br><small class="text-secondary">Já trabalho com afiliados.</small></span>
+            </label>
+            {% for error in experience_form.experienced.errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+            <button type="submit" class="btn btn-success mt-2">Concluir configuração</button>
+          </form>
+        </div>
+      {% endif %}
+    </section>
+  </main>
+
+  {% if step == "experience" %}
+    <div class="modal fade" id="experienceModal" tabindex="-1" aria-labelledby="experienceModalTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header border-0 pb-0">
+            <span class="badge text-bg-success">Última etapa</span>
+          </div>
+          <div class="modal-body px-4 pt-2 pb-4">
+            <h2 class="modal-title fs-4 mb-2" id="experienceModalTitle">Você já tem experiência no mercado de afiliados?</h2>
+            <p class="text-secondary">Vamos indicar um vídeo de introdução ou um tutorial para quem já atua no mercado.</p>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="step" value="experience">
+              <label class="experience-option">
+                <input class="form-check-input" type="radio" name="experienced" value="no" required>
+                <span><strong>Ainda não</strong><br><small class="text-secondary">Estou começando agora.</small></span>
+              </label>
+              <label class="experience-option">
+                <input class="form-check-input" type="radio" name="experienced" value="yes" required>
+                <span><strong>Sim</strong><br><small class="text-secondary">Já trabalho com afiliados.</small></span>
+              </label>
+              {% for error in experience_form.experienced.errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+              <button type="submit" class="btn btn-success btn-lg w-100 mt-2">Concluir configuração</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const modalElement = document.getElementById('experienceModal');
+        const fallbackElement = document.getElementById('experienceFallback');
+        if (modalElement && window.bootstrap) {
+          bootstrap.Modal.getOrCreateInstance(modalElement).show();
+          if (fallbackElement) fallbackElement.hidden = true;
+        }
+      });
+    </script>
+  {% endif %}
+  <script src="{% static 'core/ui-loader.js' %}"></script>
+</body>
+</html>
