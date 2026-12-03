@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -47,6 +47,30 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>(initialNotifications);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; title: string; description: string }>).detail;
+      if (!detail) return;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === detail.id)) return prev;
+        const next: Notification[] = [
+          {
+            id: detail.id,
+            title: detail.title,
+            description: detail.description,
+            timestamp: new Date(),
+            read: false,
+          },
+          ...prev,
+        ];
+        onNotificationsChange?.(next);
+        return next;
+      });
+    };
+    window.addEventListener("scallora:direct-notification", handler);
+    return () => window.removeEventListener("scallora:direct-notification", handler);
+  }, [onNotificationsChange]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

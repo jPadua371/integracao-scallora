@@ -677,6 +677,18 @@ function PreferencesTab({
   const [timezone, setTimezone] = useState(serverPrefs?.timezone || "America/Sao_Paulo");
   const [metaInv, setMetaInv] = useState(serverPrefs?.meta_investimento_mensal != null ? String(serverPrefs.meta_investimento_mensal) : "");
   const [metaRet, setMetaRet] = useState(serverPrefs?.meta_retorno_mensal != null ? String(serverPrefs.meta_retorno_mensal) : "");
+  const [plataformas, setPlataformas] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("scallora_plataformas_divulgacao");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return ["Magalu", "Amazon"];
+  });
   const [campanha, setCampanha] = useState(serverPrefs?.campanha_sazonal || "NENHUM");
   const [turno, setTurno] = useState(serverPrefs?.turno_padrao || "");
   const [cacheHours, setCacheHours] = useState(String(serverPrefs?.cache_retencao_hours ?? 120));
@@ -708,6 +720,12 @@ function PreferencesTab({
     });
     setSaving(false);
     if (res.ok) {
+      try {
+        localStorage.setItem("scallora_plataformas_divulgacao", JSON.stringify(plataformas));
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new CustomEvent("scallora:goals-updated"));
       onSaved(res.data);
       setToast("Preferências e metas salvas com sucesso!");
     } else {
@@ -746,6 +764,31 @@ function PreferencesTab({
               <Field label="Meta de investimento mensal (R$)"><input type="number" step="0.01" min="0" value={metaInv} onChange={(e) => setMetaInv(e.target.value)} placeholder="Ex: 1500.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
               <Field label="Meta de retorno mensal (R$)"><input type="number" step="0.01" min="0" value={metaRet} onChange={(e) => setMetaRet(e.target.value)} placeholder="Ex: 5000.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
             </div>
+            <Field label="Plataforma de divulgação">
+              <div className="grid grid-cols-2 gap-2.5">
+                {["Magalu", "Amazon"].map((plat) => {
+                  const selected = plataformas.includes(plat);
+                  return (
+                    <button
+                      key={plat}
+                      type="button"
+                      onClick={() =>
+                        setPlataformas((prev) =>
+                          prev.includes(plat) ? prev.filter((p) => p !== plat) : [...prev, plat]
+                        )
+                      }
+                      className={`h-9 px-3 rounded-md border text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                        selected
+                          ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                          : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+                      }`}
+                    >
+                      {plat}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Field label="Campanha sazonal"><input type="text" value={campanha} onChange={(e) => setCampanha(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
               <Field label="Turno padrão">

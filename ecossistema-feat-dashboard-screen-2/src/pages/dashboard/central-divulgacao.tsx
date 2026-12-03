@@ -29,6 +29,8 @@ import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
 import { fetchBackendSettings, updateBackendSettings } from "../../services/settingsApi";
+import { djangoRequest } from "../../services/djangoClient";
+import type { Product } from "../../services/productApi";
 import { moderateText } from "../../services/textModeration";
 import type { LayerResult } from "../../services/disclosureTypes";
 
@@ -198,6 +200,10 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   const [toast, setToast] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [activeProducts, setActiveProducts] = useState<Product[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [showActiveProductsList, setShowActiveProductsList] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
   const [autoDispatchEnabled, setAutoDispatchEnabled] = useState<boolean>(() => {
     try {
@@ -354,13 +360,47 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
       }).catch(() => {});
       const timeLabel = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       setLastDispatchAt(timeLabel);
-      showToast(`Disparo automático enviado para: ${autoDispatchChannels.map((c) => (c === "telegram" ? "Telegram" : "WhatsApp")).join(" e ")}!`);
+      const selectedProds = activeProducts.filter((p) => selectedProductIds.includes(p.id));
+      if (selectedProds.length > 0 && autoDispatchChannels.includes("telegram")) {
+        const lines = selectedProds.map(
+          (p) => `• ${p.name}${p.price != null ? ` (R$ ${Number(p.price).toFixed(2)})` : ""}${p.affiliate_link ? ` - ${p.affiliate_link}` : ""}`
+        );
+        const text = `${title ? title + "\n\n" : ""}Produtos ativos selecionados:\n${lines.join("\n")}`;
+        window.open(`https://t.me/share/url?url=${encodeURIComponent(affiliateLink || "https://scallora.app")}&text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+      }
+      showToast(
+        selectedProds.length > 0
+          ? `Disparo automático enviado para ${autoDispatchChannels.map((c) => (c === "telegram" ? "Telegram" : "WhatsApp")).join(" e ")} com ${selectedProds.length} produto(s) ativo(s)!`
+          : `Disparo automático enviado para: ${autoDispatchChannels.map((c) => (c === "telegram" ? "Telegram" : "WhatsApp")).join(" e ")}!`
+      );
     } finally {
       setIsDispatching(false);
     }
   };
 
   const handleSaveDraft = async () => { showToast("Rascunho salvo com sucesso."); };
+
+  const handleLoadActiveProducts = async () => {
+    setShowActiveProductsList(true);
+    if (activeProducts.length > 0) {
+      setSelectedProductIds(activeProducts.map((p) => p.id));
+      return;
+    }
+    setLoadingProducts(true);
+    try {
+      const res = await djangoRequest<{ results?: Product[] }>("/api/products/?status=active&page_size=50");
+      const list = Array.isArray(res.data?.results) ? res.data.results : [];
+      setActiveProducts(list);
+      setSelectedProductIds(list.map((p) => p.id));
+      if (list.length === 0) {
+        showToast("Nenhum produto ativo encontrado.");
+      }
+    } catch {
+      showToast("Erro ao carregar produtos ativos.");
+    } finally {
+      setLoadingProducts(false);
+    }
+  };
 
   const buildShareMessage = () => {
     const cleanTitle = title.trim();
@@ -526,8 +566,16 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                     transition={{ duration: 0.18 }}
-                    className="relative"
+                    className="relative flex items-center gap-2"
                   >
+                    <button
+                      type="button"
+                      onClick={handleLoadActiveProducts}
+                      disabled={loadingProducts}
+                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-semibold transition-colors"
+                    >
+                      <span>{loadingProducts ? "Carregando..." : "Selecionar produtos ativos"}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setShareMenuOpen((prev) => !prev)}
@@ -632,6 +680,65 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               </AnimatePresence>
             </div>
           </div>
+
+          {showActiveProductsList && (
+            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  Produtos Ativos Selecionados ({selectedProductIds.length}/{activeProducts.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedProductIds(
+                      selectedProductIds.length === activeProducts.length
+                        ? []
+                        : activeProducts.map((p) => p.id)
+                    )
+                  }
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  {selectedProductIds.length === activeProducts.length ? "Desmarcar todos" : "Selecionar todos"}
+                </button>
+              </div>
+              {activeProducts.length === 0 ? (
+                <p className="text-xs text-gray-500 dark:text-gray-400">Nenhum produto ativo disponível.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 dark:divide-gray-800 max-h-60 overflow-y-auto">
+                  {activeProducts.map((prod) => {
+                    const checked = selectedProductIds.includes(prod.id);
+                    return (
+                      <li key={prod.id} className="py-2 flex items-center justify-between gap-3">
+                        <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedProductIds((prev) =>
+                                prev.includes(prod.id)
+                                  ? prev.filter((id) => id !== prod.id)
+                                  : [...prev, prod.id]
+                              )
+                            }
+                            className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">
+                              {prod.name}
+                            </p>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {prod.platform_display_name || prod.platform}
+                              {prod.price != null ? ` • R$ ${Number(prod.price).toFixed(2)}` : ""}
+                            </p>
+                          </div>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </motion.div>
 
         <motion.div variants={itemVars} className="lg:col-span-5 space-y-4">

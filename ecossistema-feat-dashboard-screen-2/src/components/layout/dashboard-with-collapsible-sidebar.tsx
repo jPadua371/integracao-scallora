@@ -4,6 +4,7 @@ import { Home, DollarSign, ShoppingCart, Tag, BarChart3, Users, ChevronDown, Che
 import { Line, LineChart, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { motion, AnimatePresence, Variants, animate, useMotionValue } from "framer-motion";
 import { NotificationPopover } from "../ui/notification-popover";
+import { FirstLoginGoalsModal } from "../ui/first-login-goals-modal";
 import { UserNav } from "../ui/user-nav";
 import { AnimatedThemeToggler } from "../ui/animated-theme-toggler";
 import FinancialThermometer from "../../pages/dashboard/financial-thermometer";
@@ -140,6 +141,7 @@ export const DashboardShell = ({ children, isDark, userId = "default_user" }: Da
           <Sidebar />
           {children}
         </div>
+        <FirstLoginGoalsModal />
         <AnimatePresence>
           {tourActive && currentTour && (
             <div className="fixed inset-0 z-50 pointer-events-auto">

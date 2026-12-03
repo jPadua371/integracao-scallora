@@ -22,24 +22,12 @@ export default function SignUp() {
   const [passwordErrorMessage, setPasswordErrorMessage] = React.useState("");
   const [nichoError, setNichoError] = React.useState(false);
   const [nichoErrorMessage, setNichoErrorMessage] = React.useState("");
-  const [cpfError, setCpfError] = React.useState(false);
-  const [cpfErrorMessage, setCpfErrorMessage] = React.useState("");
-  const [cpfValue, setCpfValue] = React.useState("");
-
-  const formatCpf = (value) => {
-    const digits = String(value ?? "").replace(/\D/g, "").slice(0, 11);
-    return digits
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-  };
 
   const validateInputs = () => {
     const email = document.getElementById("email");
     const password = document.getElementById("password");
     const name = document.getElementById("name");
     const nicho = document.getElementById("nicho");
-    const cpf = document.getElementById("cpf");
 
     let isValid = true;
 
@@ -79,30 +67,6 @@ export default function SignUp() {
       setNichoErrorMessage("");
     }
 
-    const cpfDigits = String(cpf?.value ?? "").replace(/\D/g, "");
-    const isValidCpfDigits = (digits) => {
-      if (digits.length !== 11 || /^(\d)\1+$/.test(digits)) return false;
-      let sum = 0;
-      for (let i = 0; i < 9; i++) sum += parseInt(digits[i], 10) * (10 - i);
-      let rev = 11 - (sum % 11);
-      if (rev === 10 || rev === 11) rev = 0;
-      if (rev !== parseInt(digits[9], 10)) return false;
-      sum = 0;
-      for (let i = 0; i < 10; i++) sum += parseInt(digits[i], 10) * (11 - i);
-      rev = 11 - (sum % 11);
-      if (rev === 10 || rev === 11) rev = 0;
-      return rev === parseInt(digits[10], 10);
-    };
-
-    if (!isValidCpfDigits(cpfDigits)) {
-      setCpfError(true);
-      setCpfErrorMessage("Por favor, insira um CPF válido.");
-      isValid = false;
-    } else {
-      setCpfError(false);
-      setCpfErrorMessage("");
-    }
-
     return isValid;
   };
 
@@ -111,48 +75,14 @@ export default function SignUp() {
     if (!validateInputs()) return;
     const data = new FormData(event.currentTarget);
     const emailValue = String(data.get("email") ?? "").trim().toLowerCase();
-    const cpfDigits = String(data.get("cpf") ?? "").replace(/\D/g, "");
     setSubmitting(true);
     setSubmitError("");
-
-    try {
-      const receitaRes = await fetch(`https://brasilapi.com.br/api/cpf/v1/${cpfDigits}`);
-      if (!receitaRes.ok) {
-        setSubmitting(false);
-        setCpfError(true);
-        setCpfErrorMessage("Não foi possível validar o CPF na Receita Federal.");
-        return;
-      }
-      const receitaData = await receitaRes.json();
-      const birthStr = receitaData?.data_nascimento || receitaData?.nascimento;
-      if (birthStr) {
-        const birthDate = new Date(birthStr);
-        const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const m = today.getMonth() - birthDate.getMonth();
-        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-          age--;
-        }
-        if (Number.isNaN(age) || age < 18) {
-          setSubmitting(false);
-          setCpfError(true);
-          setCpfErrorMessage("Cadastro permitido apenas para maiores de 18 anos.");
-          return;
-        }
-      }
-    } catch {
-      setSubmitting(false);
-      setCpfError(true);
-      setCpfErrorMessage("Erro ao consultar CPF na API da Receita. Tente novamente.");
-      return;
-    }
 
     const result = await register(
       String(data.get("name") ?? ""),
       emailValue,
       String(data.get("password") ?? ""),
       {
-        cpf: cpfDigits,
         telefone: String(data.get("telefone") ?? ""),
         nicho: String(data.get("nicho") ?? ""),
       }
@@ -198,21 +128,6 @@ export default function SignUp() {
           required
           error={emailError}
           errorMessage={emailErrorMessage}
-        />
-
-        <AuthField
-          id="cpf"
-          name="cpf"
-          type="text"
-          label="CPF"
-          placeholder="000.000.000-00"
-          value={cpfValue}
-          onChange={(e) => setCpfValue(formatCpf(e.target.value))}
-          maxLength={14}
-          inputMode="numeric"
-          required
-          error={cpfError}
-          errorMessage={cpfErrorMessage}
         />
 
         <div className="auth-grid-2">

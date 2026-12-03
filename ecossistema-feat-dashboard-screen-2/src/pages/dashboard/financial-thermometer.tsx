@@ -501,6 +501,42 @@ export default function FinancialThermometer({
     return generateOperationalInsight(activeFactors);
   }, [hasBackend, backendAvailable, backendThermometer, activeFactors]);
 
+  useEffect(() => {
+    if (!backendAvailable || !backendThermometer) return;
+    const isRed = activeZone?.id === "red" || backendThermometer.zone === "red";
+    const goalReached =
+      Boolean(backendThermometer.goal_configured) &&
+      (backendThermometer.goal_percent ?? 0) >= 100;
+
+    if (isRed && !sessionStorage.getItem("scallora_notif_red")) {
+      sessionStorage.setItem("scallora_notif_red", "1");
+      window.dispatchEvent(
+        new CustomEvent("scallora:direct-notification", {
+          detail: {
+            id: `thermometer-red-${Date.now()}`,
+            title: "Alerta: Termômetro Financeiro no Vermelho",
+            description:
+              "Seu desempenho financeiro entrou na zona vermelha. Revise seus investimentos e links de divulgação.",
+          },
+        })
+      );
+    }
+
+    if (goalReached && !sessionStorage.getItem("scallora_notif_goal")) {
+      sessionStorage.setItem("scallora_notif_goal", "1");
+      window.dispatchEvent(
+        new CustomEvent("scallora:direct-notification", {
+          detail: {
+            id: `thermometer-goal-${Date.now()}`,
+            title: "Meta Mensal Atingida!",
+            description:
+              "Parabéns! Você atingiu 100% da sua meta mensal de retorno cadastrada.",
+          },
+        })
+      );
+    }
+  }, [backendAvailable, backendThermometer, activeZone]);
+
   return (
     <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-6 shadow-xs h-full flex flex-col justify-between">
       {/* Cabeçalho */}
