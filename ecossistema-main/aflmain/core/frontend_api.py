@@ -826,12 +826,14 @@ def frontend_revoke_device(request, device_id):
 
 
 @csrf_exempt
-@require_http_methods(["POST"])
 @desktop_auth_required
 def frontend_dispatch(request):
     """Dispara mensagem + produtos selecionados para o Telegram configurado do usuário."""
     import urllib.request
     import urllib.error
+
+    if request.method != "POST":
+        return _error("Método não permitido.", status=405)
 
     user = request.desktop_user
     data = _json_body(request)
