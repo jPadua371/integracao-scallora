@@ -691,19 +691,21 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
                     Selecione manualmente os produtos que deseja incluir no disparo automático.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedProductIds(
-                      selectedProductIds.length === activeProducts.length
-                        ? []
-                        : activeProducts.map((p) => p.id)
-                    )
-                  }
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                >
-                  {selectedProductIds.length === activeProducts.length ? "Desmarcar todos" : "Selecionar todos"}
-                </button>
+                {activeProducts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedProductIds(
+                        selectedProductIds.length === activeProducts.length
+                          ? []
+                          : activeProducts.map((p) => p.id)
+                      )
+                    }
+                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {selectedProductIds.length === activeProducts.length ? "Desmarcar todos" : "Selecionar todos"}
+                  </button>
+                )}
               </div>
               {activeProducts.length === 0 ? (
                 <p className="text-xs text-gray-500 dark:text-gray-400">Nenhum produto ativo disponível.</p>
@@ -823,7 +825,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
             </div>
           </div>
 
-          {showActiveProductsList && (
+          {showActiveProductsList && selectedProductIds.length > 0 && (
             <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
