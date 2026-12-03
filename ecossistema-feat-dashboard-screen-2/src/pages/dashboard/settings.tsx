@@ -649,11 +649,6 @@ function AccountTab() {
           <Field label="Nicho de atuação"><input type="text" value={prefs.nicho} onChange={(e) => setPrefs({ ...prefs, nicho: e.target.value })} placeholder="Ex: Casa e Cozinha, Tech, Moda" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
           <Field label="Telefone / WhatsApp"><input type="text" value={prefs.telefone} onChange={(e) => setPrefs({ ...prefs, telefone: e.target.value })} placeholder="(11) 99999-9999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Field label="Cidade"><input type="text" value={prefs.cidade ?? ""} onChange={(e) => setPrefs({ ...prefs, cidade: e.target.value })} placeholder="São Paulo" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
-          <Field label="Estado"><input type="text" value={prefs.estado ?? ""} onChange={(e) => setPrefs({ ...prefs, estado: e.target.value })} placeholder="SP" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
-          <Field label="País"><input type="text" value={prefs.pais ?? "Brasil"} onChange={(e) => setPrefs({ ...prefs, pais: e.target.value })} placeholder="Brasil" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors" /></Field>
-        </div>
         <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar alterações"}</button></div>
       </div>
       <AnimatePresence>{toast && (<motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium shadow-lg">{toast}</motion.div>)}</AnimatePresence>
@@ -917,37 +912,6 @@ function NotificationsTab({
                   } catch {}
                 }}
               />
-            </div>
-
-            <div className="py-2 flex items-start justify-between gap-4 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-              <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Publicar ofertas automaticamente</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Dispara ofertas coletadas automaticamente para os canais ativos abaixo.</p>
-              </div>
-              <Switch checked={autoPublicar} onChange={setAutoPublicar} />
-            </div>
-
-            <div className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Telegram</span>
-                <Switch checked={tgAtivo} onChange={setTgAtivo} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Chat ID / Canal"><input type="text" value={tgDestino} onChange={(e) => setTgDestino(e.target.value)} placeholder="-1001234567890" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-                <Field label={serverNotifs?.telegram.token_salvo ? "Token do Bot (salvo — digite para trocar)" : "Token do Bot"}><input type="password" value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="123456:ABC-DEF..." className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">WhatsApp</span>
-                <Switch checked={waAtivo} onChange={setWaAtivo} />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Destino (Grupo/Número)"><input type="text" value={waDestino} onChange={(e) => setWaDestino(e.target.value)} placeholder="5511999999999" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-                <Field label={serverNotifs?.whatsapp.token_salvo ? "Token da API (salvo — digite para trocar)" : "Token da API"}><input type="password" value={waToken} onChange={(e) => setWaToken(e.target.value)} placeholder="••••••" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-              </div>
-              <Field label="Endpoint da API"><input type="url" value={waEndpoint} onChange={(e) => setWaEndpoint(e.target.value)} placeholder="https://api.seuservico.com/send" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
             </div>
 
             {serverNotifs && serverNotifs.recent_alerts.length > 0 && (
