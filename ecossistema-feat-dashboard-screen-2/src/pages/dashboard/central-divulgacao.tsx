@@ -29,7 +29,7 @@ import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
 import { fetchBackendSettings, updateBackendSettings } from "../../services/settingsApi";
-import { productsApi, type Product } from "../../services/productApi";
+import type { Product } from "../../services/productApi";
 import { moderateText } from "../../services/textModeration";
 import type { LayerResult } from "../../services/disclosureTypes";
 
