@@ -574,7 +574,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
                       disabled={loadingProducts}
                       className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-semibold transition-colors"
                     >
-                      <span>{loadingProducts ? "Carregando..." : "Selecionar produtos ativos"}</span>
+                      <span>{loadingProducts ? "Carregando..." : "Automação"}</span>
                     </button>
                     <button
                       type="button"
@@ -819,7 +819,8 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4">
+          {showActiveProductsList && (
+            <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <div className="h-8 w-8 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-center shrink-0">
@@ -915,6 +916,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               </button>
             </div>
           </div>
+          )}
         </motion.div>
       </motion.div>
 
