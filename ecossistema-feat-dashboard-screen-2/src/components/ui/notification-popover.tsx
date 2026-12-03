@@ -16,32 +16,10 @@ interface NotificationPopoverProps {
   isDark?: boolean;
 }
 
-const dummyNotifications: Notification[] = [
-  {
-    id: "1",
-    title: "Nova comissão registrada",
-    description: "Você recebeu R$ 42,50 de comissão na Shopee.",
-    timestamp: new Date(),
-    read: false,
-  },
-  {
-    id: "2",
-    title: "Sincronização concluída",
-    description: "Os produtos do Mercado Livre foram atualizados com sucesso.",
-    timestamp: new Date(Date.now() - 3600000),
-    read: false,
-  },
-  {
-    id: "3",
-    title: "Alerta de link",
-    description: "1 produto da Amazon está pendente de link de afiliado.",
-    timestamp: new Date(Date.now() - 86400000),
-    read: true,
-  },
-];
+const defaultNotifications: Notification[] = [];
 
 export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
-  notifications: initialNotifications = dummyNotifications,
+  notifications: initialNotifications = defaultNotifications,
   onNotificationsChange,
   isDark,
 }) => {

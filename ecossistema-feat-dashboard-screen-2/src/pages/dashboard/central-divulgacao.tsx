@@ -773,7 +773,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
       </motion.div>
 
       {showActiveProductsList && selectedProductIds.length > 0 && (
-        <motion.div variants={itemVars} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <motion.div variants={itemVars} className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <div className="lg:col-span-7 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-xs space-y-4 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">

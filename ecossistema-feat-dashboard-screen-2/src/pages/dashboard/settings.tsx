@@ -751,15 +751,6 @@ function PreferencesTab({
                 <button type="button" onClick={() => setIsDark(true)} className={`h-9 flex-1 inline-flex items-center justify-center gap-2 px-3 rounded-md border text-xs font-medium transition-colors ${isDark ? "border-blue-500/40 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400" : "border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}><Moon className="h-3.5 w-3.5" /> Escuro</button>
               </div>
             </Field>
-            <Field label="Fuso horário (IANA)">
-              <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
-                <option value="America/Sao_Paulo">Brasília (America/Sao_Paulo)</option>
-                <option value="America/Manaus">Manaus (America/Manaus)</option>
-                <option value="America/Fortaleza">Fortaleza (America/Fortaleza)</option>
-                <option value="America/Recife">Recife (America/Recife)</option>
-                <option value="UTC">UTC</option>
-              </select>
-            </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Meta de investimento mensal (R$)"><input type="number" step="0.01" min="0" value={metaInv} onChange={(e) => setMetaInv(e.target.value)} placeholder="Ex: 1500.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
               <Field label="Meta de retorno mensal (R$)"><input type="number" step="0.01" min="0" value={metaRet} onChange={(e) => setMetaRet(e.target.value)} placeholder="Ex: 5000.00" className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
@@ -789,20 +780,16 @@ function PreferencesTab({
                 })}
               </div>
             </Field>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Field label="Campanha sazonal"><input type="text" value={campanha} onChange={(e) => setCampanha(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-              <Field label="Turno padrão">
-                <select value={turno} onChange={(e) => setTurno(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
-                  <option value="">Automático</option>
-                  <option value="MANHA">Manhã</option>
-                  <option value="ALMOCO">Almoço</option>
-                  <option value="TARDE">Tarde</option>
-                  <option value="NOITE">Noite</option>
-                  <option value="RELAMPAGO">Relâmpago</option>
-                </select>
-              </Field>
-              <Field label="Cache de ofertas (horas)"><input type="number" min="1" value={cacheHours} onChange={(e) => setCacheHours(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40" /></Field>
-            </div>
+            <Field label="Turno padrão">
+              <select value={turno} onChange={(e) => setTurno(e.target.value)} className="h-9 w-full px-3 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-xs text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                <option value="">Automático</option>
+                <option value="MANHA">Manhã</option>
+                <option value="ALMOCO">Almoço</option>
+                <option value="TARDE">Tarde</option>
+                <option value="NOITE">Noite</option>
+                <option value="RELAMPAGO">Relâmpago</option>
+              </select>
+            </Field>
             <div className="flex justify-end pt-2"><button onClick={save} disabled={saving} className="h-9 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition-colors shadow-xs">{saving ? "Salvando..." : "Salvar preferências"}</button></div>
           </>
         )}
@@ -886,6 +873,52 @@ function NotificationsTab({
           <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="h-9 rounded-md bg-gray-100 dark:bg-gray-800 animate-pulse" />)}</div>
         ) : (
           <>
+            <div className="py-2 flex items-start justify-between gap-4 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Alertas de Renda e Termômetro</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Notifica quando você entrar na zona vermelha ou atingir a meta mensal.</p>
+              </div>
+              <Switch
+                checked={(() => {
+                  try {
+                    const p = JSON.parse(localStorage.getItem("scallora_notif_prefs") || "{}");
+                    return p.renda !== false;
+                  } catch { return true; }
+                })()}
+                onChange={(val) => {
+                  try {
+                    const p = JSON.parse(localStorage.getItem("scallora_notif_prefs") || "{}");
+                    localStorage.setItem("scallora_notif_prefs", JSON.stringify({ ...p, renda: val }));
+                    setToast("Preferência de notificação atualizada!");
+                    window.setTimeout(() => setToast(null), 2000);
+                  } catch {}
+                }}
+              />
+            </div>
+
+            <div className="py-2 flex items-start justify-between gap-4 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Notificações de Vendas e Comissões</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Notifica sobre novas vendas e comissões registradas no sistema.</p>
+              </div>
+              <Switch
+                checked={(() => {
+                  try {
+                    const p = JSON.parse(localStorage.getItem("scallora_notif_prefs") || "{}");
+                    return p.vendas !== false;
+                  } catch { return true; }
+                })()}
+                onChange={(val) => {
+                  try {
+                    const p = JSON.parse(localStorage.getItem("scallora_notif_prefs") || "{}");
+                    localStorage.setItem("scallora_notif_prefs", JSON.stringify({ ...p, vendas: val }));
+                    setToast("Preferência de notificação atualizada!");
+                    window.setTimeout(() => setToast(null), 2000);
+                  } catch {}
+                }}
+              />
+            </div>
+
             <div className="py-2 flex items-start justify-between gap-4 border-b border-gray-100 dark:divide-gray-800 dark:border-gray-800">
               <div>
                 <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Publicar ofertas automaticamente</p>
