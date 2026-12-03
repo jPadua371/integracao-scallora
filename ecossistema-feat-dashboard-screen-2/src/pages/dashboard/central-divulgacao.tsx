@@ -383,7 +383,6 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   const handleLoadActiveProducts = async () => {
     setShowActiveProductsList(true);
     if (activeProducts.length > 0) {
-      setSelectedProductIds(activeProducts.map((p) => p.id));
       return;
     }
     setLoadingProducts(true);
@@ -391,7 +390,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
       const res = await djangoRequest<{ results?: Product[] }>("/api/products/?status=active&page_size=50");
       const list = Array.isArray(res.data?.results) ? res.data.results : [];
       setActiveProducts(list);
-      setSelectedProductIds(list.map((p) => p.id));
+      setSelectedProductIds([]);
       if (list.length === 0) {
         showToast("Nenhum produto ativo encontrado.");
       }
@@ -682,11 +681,16 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
           </div>
 
           {showActiveProductsList && (
-            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                  Produtos Ativos Selecionados ({selectedProductIds.length}/{activeProducts.length})
-                </h3>
+            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    Produtos Ativos ({selectedProductIds.length}/{activeProducts.length} selecionados)
+                  </h3>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                    Selecione manualmente os produtos que deseja incluir no disparo automático.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() =>
