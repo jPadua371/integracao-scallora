@@ -29,8 +29,7 @@ import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import { productsApi, type Product as CatalogProduct } from "../../services/productApi";
 import { fetchBackendSettings, updateBackendSettings } from "../../services/settingsApi";
-import { djangoRequest } from "../../services/djangoClient";
-import type { Product } from "../../services/productApi";
+import { productsApi, type Product } from "../../services/productApi";
 import { moderateText } from "../../services/textModeration";
 import type { LayerResult } from "../../services/disclosureTypes";
 
@@ -202,6 +201,8 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [activeProducts, setActiveProducts] = useState<Product[]>([]);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [draftSelectedIds, setDraftSelectedIds] = useState<string[]>([]);
+  const [isProductsModalOpen, setIsProductsModalOpen] = useState(false);
   const [showActiveProductsList, setShowActiveProductsList] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
@@ -381,16 +382,16 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
   const handleSaveDraft = async () => { showToast("Rascunho salvo com sucesso."); };
 
   const handleLoadActiveProducts = async () => {
-    setShowActiveProductsList(true);
+    setDraftSelectedIds(selectedProductIds);
+    setIsProductsModalOpen(true);
     if (activeProducts.length > 0) {
       return;
     }
     setLoadingProducts(true);
     try {
-      const res = await djangoRequest<{ results?: Product[] }>("/api/products/?status=active&page_size=50");
-      const list = Array.isArray(res.data?.results) ? res.data.results : [];
+      const data = await productsApi.getProducts({ status: "active", page_size: 50 });
+      const list = Array.isArray(data?.results) ? data.results : [];
       setActiveProducts(list);
-      setSelectedProductIds([]);
       if (list.length === 0) {
         showToast("Nenhum produto ativo encontrado.");
       }
@@ -399,6 +400,16 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
     } finally {
       setLoadingProducts(false);
     }
+  };
+
+  const handleConfirmProductsSelection = () => {
+    if (draftSelectedIds.length === 0) {
+      showToast("Selecione pelo menos um produto ativo.");
+      return;
+    }
+    setSelectedProductIds(draftSelectedIds);
+    setShowActiveProductsList(true);
+    setIsProductsModalOpen(false);
   };
 
   const buildShareMessage = () => {
@@ -679,72 +690,6 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               </AnimatePresence>
             </div>
           </div>
-
-          {showActiveProductsList && (
-            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
-                <div>
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                    Produtos Ativos ({selectedProductIds.length}/{activeProducts.length} selecionados)
-                  </h3>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                    Selecione manualmente os produtos que deseja incluir no disparo automático.
-                  </p>
-                </div>
-                {activeProducts.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSelectedProductIds(
-                        selectedProductIds.length === activeProducts.length
-                          ? []
-                          : activeProducts.map((p) => p.id)
-                      )
-                    }
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    {selectedProductIds.length === activeProducts.length ? "Desmarcar todos" : "Selecionar todos"}
-                  </button>
-                )}
-              </div>
-              {activeProducts.length === 0 ? (
-                <p className="text-xs text-gray-500 dark:text-gray-400">Nenhum produto ativo disponível.</p>
-              ) : (
-                <ul className="divide-y divide-gray-100 dark:divide-gray-800 max-h-60 overflow-y-auto">
-                  {activeProducts.map((prod) => {
-                    const checked = selectedProductIds.includes(prod.id);
-                    return (
-                      <li key={prod.id} className="py-2 flex items-center justify-between gap-3">
-                        <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setSelectedProductIds((prev) =>
-                                prev.includes(prod.id)
-                                  ? prev.filter((id) => id !== prod.id)
-                                  : [...prev, prod.id]
-                              )
-                            }
-                            className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">
-                              {prod.name}
-                            </p>
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {prod.platform_display_name || prod.platform}
-                              {prod.price != null ? ` • R$ ${Number(prod.price).toFixed(2)}` : ""}
-                            </p>
-                          </div>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
         </motion.div>
 
         <motion.div variants={itemVars} className="lg:col-span-5 space-y-4">
@@ -824,9 +769,60 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               )}
             </div>
           </div>
+        </motion.div>
+      </motion.div>
 
-          {showActiveProductsList && selectedProductIds.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4">
+      {showActiveProductsList && selectedProductIds.length > 0 && (
+        <motion.div variants={itemVars} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-7 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 shadow-xs space-y-4 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-gray-800">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    Produtos Selecionados ({selectedProductIds.length})
+                  </h3>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                    Produtos ativos que serão enviados no disparo automático ao lado.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLoadActiveProducts}
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  Alterar seleção
+                </button>
+              </div>
+              <ul className="divide-y divide-gray-100 dark:divide-gray-800 max-h-56 overflow-y-auto">
+                {activeProducts
+                  .filter((prod) => selectedProductIds.includes(prod.id))
+                  .map((prod) => (
+                    <li key={prod.id} className="py-2 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">
+                          {prod.name}
+                        </p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {prod.platform_display_name || prod.platform}
+                          {prod.price != null ? ` • R$ ${Number(prod.price).toFixed(2)}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedProductIds((prev) => prev.filter((id) => id !== prod.id))
+                        }
+                        className="text-[11px] text-gray-400 hover:text-red-500 transition-colors shrink-0"
+                      >
+                        Remover
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 p-5 shadow-xs space-y-4 flex flex-col justify-between">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <div className="h-8 w-8 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-center shrink-0">
@@ -922,9 +918,106 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               </button>
             </div>
           </div>
-          )}
         </motion.div>
-      </motion.div>
+      )}
+
+      {isProductsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  Selecionar Produtos Ativos
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                  Escolha os produtos que deseja incluir na lista e no disparo automático.
+                </p>
+              </div>
+              {activeProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraftSelectedIds(
+                      draftSelectedIds.length === activeProducts.length
+                        ? []
+                        : activeProducts.map((p) => p.id)
+                    )
+                  }
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                >
+                  {draftSelectedIds.length === activeProducts.length ? "Desmarcar todos" : "Selecionar todos"}
+                </button>
+              )}
+            </div>
+
+            {loadingProducts ? (
+              <div className="py-8 flex items-center justify-center gap-2 text-xs text-gray-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Carregando produtos ativos...</span>
+              </div>
+            ) : activeProducts.length === 0 ? (
+              <p className="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                Nenhum produto ativo encontrado no catálogo.
+              </p>
+            ) : (
+              <ul className="divide-y divide-gray-100 dark:divide-gray-800 max-h-72 overflow-y-auto pr-1">
+                {activeProducts.map((prod) => {
+                  const checked = draftSelectedIds.includes(prod.id);
+                  return (
+                    <li key={prod.id} className="py-2.5">
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setDraftSelectedIds((prev) =>
+                              prev.includes(prod.id)
+                                ? prev.filter((id) => id !== prod.id)
+                                : [...prev, prod.id]
+                            )
+                          }
+                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-gray-900 dark:text-gray-100 truncate">
+                            {prod.name}
+                          </p>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {prod.platform_display_name || prod.platform}
+                            {prod.price != null ? ` • R$ ${Number(prod.price).toFixed(2)}` : ""}
+                          </p>
+                        </div>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
+              <button
+                type="button"
+                onClick={() => setIsProductsModalOpen(false)}
+                className="h-8 px-3 rounded-md border border-gray-200 dark:border-gray-800 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={loadingProducts || activeProducts.length === 0}
+                onClick={handleConfirmProductsSelection}
+                className="h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-medium transition-colors"
+              >
+                Confirmar seleção ({draftSelectedIds.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {toast && (
