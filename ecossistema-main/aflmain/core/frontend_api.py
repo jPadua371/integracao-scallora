@@ -48,6 +48,35 @@ from .recommendations import (
 from .template_service import garantir_templates_nativos, normalizar_chave
 
 
+# ------------------------------------------------------- limite por IP
+
+def _client_ip(request) -> str:
+    # A Vercel grava o IP real em X-Real-IP (o cliente não consegue forjar);
+    # fora dela, REMOTE_ADDR. X-Forwarded-For não é usado porque o cliente controla o início dele.
+    return (request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR") or "unknown").strip()
+
+
+def _rate_limited(request, scope: str, limit: int, window: int) -> bool:
+    """True quando o IP passou de ``limit`` chamadas em ``window`` segundos neste escopo."""
+    from django.conf import settings
+    from django.core.cache import cache
+
+    if not getattr(settings, "PUBLIC_RATE_LIMITS", True):
+        return False
+    key = f"rl:{scope}:{_client_ip(request)}"
+    cache.add(key, 0, window)
+    try:
+        hits = cache.incr(key)
+    except ValueError:  # chave expirou entre o add e o incr
+        cache.set(key, 1, window)
+        hits = 1
+    return hits > limit
+
+
+def _too_many(message="Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente."):
+    return _error(message, 429, codigo="throttled")
+
+
 # ---------------------------------------------------------------- cadastro
 
 @csrf_exempt
@@ -57,6 +86,8 @@ def frontend_register(request):
 
     if request.method != "POST":
         return _error("Use POST.", 405)
+    if _rate_limited(request, "register", limit=10, window=3600):
+        return _too_many()
     data = _json_body(request)
     if data is None:
         return _error("JSON inválido.")
@@ -884,3 +915,304 @@ def frontend_dispatch(request):
         return _error(f"Erro ao enviar para o Telegram: {err_body}", status=502)
     except Exception as exc:
         return _error(f"Falha na conexão com Telegram: {exc}", status=502)
+
+
+# ------------------------------------------------------- recuperação de senha
+#
+# Fluxo: o front envia o e-mail -> enviamos um link para
+# <front>/redefinir-senha?uid=...&token=... -> o front envia a nova senha.
+# O token é o default_token_generator do Django: expira em
+# PASSWORD_RESET_TIMEOUT e deixa de valer assim que a senha muda. Como o token
+# Bearer inclui o hash da sessão, a troca de senha também derruba logins antigos.
+
+PASSWORD_RESET_RESEND_SECONDS = 60
+_RESET_SENT_MESSAGE = (
+    "Enviamos um link para redefinir sua senha. Ele chega em instantes; "
+    "confira também a caixa de spam."
+)
+_RESET_NOT_FOUND = "Não encontramos uma conta com esse e-mail."
+_RESET_THROTTLED = (
+    "Acabamos de enviar um link para esse e-mail. Confira a caixa de entrada e o spam "
+    "ou aguarde 1 minuto para pedir outro."
+)
+_RESET_SEND_FAILED = "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos."
+_RESET_NOT_CONFIGURED = (
+    "O envio de e-mails ainda não está configurado no servidor. "
+    "Fale com o suporte para redefinir sua senha."
+)
+_RESET_INVALID_LINK = "Link de redefinição inválido ou expirado. Solicite um novo."
+
+
+def _frontend_base_url(request):
+    """Origem do front para montar o link do e-mail, sem confiar em Origin arbitrário.
+
+    Ordem: FRONTEND_URL > Origin da mesma origem/autorizado > domínio de produção da
+    Vercel > host da própria requisição (já validado por ALLOWED_HOSTS).
+    """
+    import os
+    from urllib.parse import urlparse
+
+    from django.conf import settings
+
+    configured = (getattr(settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+    if configured:
+        return configured
+    origin = (request.headers.get("Origin") or "").strip().rstrip("/")
+    if origin:
+        parsed = urlparse(origin)
+        host = parsed.hostname or ""
+        allowed = {o.rstrip("/") for o in getattr(settings, "CORS_ALLOWED_ORIGINS", [])}
+        same_origin = parsed.netloc and parsed.netloc == request.get_host()
+        if same_origin or origin in allowed or (settings.DEBUG and host in ("localhost", "127.0.0.1")):
+            return origin
+    production = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip().rstrip("/")
+    if production:
+        return production if production.startswith("http") else f"https://{production}"
+    return request.build_absolute_uri("/").rstrip("/")
+
+
+def _email_backend_is_console() -> bool:
+    from django.conf import settings
+
+    return "console" in (getattr(settings, "EMAIL_BACKEND", "") or "").lower()
+
+
+def _password_reset_link(user, request) -> str:
+    from urllib.parse import urlencode
+
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    return f"{_frontend_base_url(request)}/redefinir-senha?{urlencode({'uid': uid, 'token': token})}"
+
+
+def _password_reset_email_content(nome: str, link: str, minutes: int) -> tuple[str, str]:
+    """Versão texto e HTML do e-mail (HTML com estilos inline, compatível com Gmail/Outlook)."""
+    from django.utils.html import escape
+
+    text = (
+        f"Olá, {nome}!\n\n"
+        "Recebemos um pedido para redefinir a senha da sua conta Scallora.\n\n"
+        f"Para criar uma nova senha, acesse o link abaixo (válido por {minutes} minutos e utilizável uma única vez):\n"
+        f"{link}\n\n"
+        "Se você não fez esse pedido, ignore este e-mail: sua senha atual continua valendo.\n\n"
+        "Equipe Scallora"
+    )
+    safe_link = escape(link)
+    html = f"""<!DOCTYPE html>
+<html lang="pt-BR"><body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:32px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px">
+<tr><td style="padding:28px 32px 0;font-size:20px;font-weight:800;letter-spacing:1px;color:#2563eb">SCALLORA</td></tr>
+<tr><td style="padding:20px 32px 0;font-size:22px;font-weight:700;color:#0f172a">Redefina sua senha</td></tr>
+<tr><td style="padding:12px 32px 0;font-size:15px;line-height:1.6;color:#334155">
+Olá, {escape(nome)}! Recebemos um pedido para redefinir a senha da sua conta Scallora.
+Clique no botão abaixo para criar uma nova senha.</td></tr>
+<tr><td style="padding:24px 32px"><a href="{safe_link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:6px">Criar nova senha</a></td></tr>
+<tr><td style="padding:0 32px;font-size:13px;line-height:1.6;color:#64748b">
+O link vale por {minutes} minutos e só pode ser usado uma vez. Se o botão não funcionar, copie e cole este endereço no navegador:<br>
+<a href="{safe_link}" style="color:#2563eb;word-break:break-all">{safe_link}</a></td></tr>
+<tr><td style="padding:24px 32px 28px;font-size:13px;line-height:1.6;color:#64748b;border-top:1px solid #e2e8f0">
+Não foi você? Ignore este e-mail: sua senha atual continua valendo.</td></tr>
+</table></td></tr></table></body></html>"""
+    return text, html
+
+
+def _send_password_reset_email(user, request) -> tuple[str, str]:
+    """Envia o link. Devolve (status, link) com status em sent/throttled/failed."""
+    import logging
+
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+
+    from .security import record_security_event
+
+    link = _password_reset_link(user, request)
+    recent = SecurityEvent.objects.filter(
+        owner=user,
+        event_type="PASSWORD_RESET_REQUESTED",
+        created_at__gte=timezone.now() - timedelta(seconds=PASSWORD_RESET_RESEND_SECONDS),
+    ).exists()
+    if recent:
+        return "throttled", link
+    record_security_event(user, "PASSWORD_RESET_REQUESTED")
+
+    minutes = max(1, int(getattr(settings, "PASSWORD_RESET_TIMEOUT", 3600)) // 60)
+    nome = (user.first_name or "").strip() or "afiliado"
+    text, html = _password_reset_email_content(nome, link, minutes)
+    try:
+        email = EmailMultiAlternatives(
+            "Redefinição de senha — Scallora",
+            text,
+            getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@localhost"),
+            [user.email],
+        )
+        email.attach_alternative(html, "text/html")
+        email.send(fail_silently=False)
+    except Exception:
+        # Não registrar a exceção: o provedor pode ecoar o link secreto.
+        logging.getLogger(__name__).warning("Falha ao enviar e-mail de redefinição de senha para a conta %s.", user.pk)
+        record_security_event(user, "PASSWORD_RESET_FAILED")
+        # Libera um novo pedido imediato depois de uma falha de envio.
+        _clear_last_reset_request(user)
+        return "failed", link
+    return "sent", link
+
+
+def _clear_last_reset_request(user) -> None:
+    last = (
+        SecurityEvent.objects.filter(owner=user, event_type="PASSWORD_RESET_REQUESTED")
+        .order_by("-created_at").values_list("pk", flat=True).first()
+    )
+    if last:
+        SecurityEvent.objects.filter(pk=last).delete()
+
+
+def _user_from_reset_link(uid, token):
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_str
+    from django.utils.http import urlsafe_base64_decode
+
+    User = get_user_model()
+    try:
+        pk = force_str(urlsafe_base64_decode(str(uid or "")))
+        user = User.objects.get(pk=pk, is_active=True)
+    except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+        return None
+    if not default_token_generator.check_token(user, str(token or "")):
+        return None
+    return user
+
+
+@csrf_exempt
+def frontend_password_reset_request(request):
+    """Envia o link de redefinição de senha para o e-mail da conta."""
+    from django.conf import settings
+    from django.contrib.auth import get_user_model
+    from django.core.validators import validate_email
+
+    if request.method != "POST":
+        return _error("Use POST.", 405)
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    if _rate_limited(request, "password-reset", limit=10, window=900):
+        return _too_many()
+    email = str(data.get("email", "")).strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        return _error("Informe um e-mail válido.", 400, campos={"email": ["Informe um e-mail válido."]})
+
+    User = get_user_model()
+    user = User.objects.filter(email__iexact=email, is_active=True).order_by("pk").first()
+    if user is None:
+        user = User.objects.filter(username__iexact=email, is_active=True).order_by("pk").first()
+    if user is None or not user.email or not user.has_usable_password():
+        return _error(_RESET_NOT_FOUND, 404, codigo="email_not_found", campos={"email": [_RESET_NOT_FOUND]})
+
+    console = _email_backend_is_console()
+    if console and not settings.DEBUG:
+        # Em produção sem SMTP o e-mail iria só para o log: melhor avisar do que fingir que enviou.
+        return _error(_RESET_NOT_CONFIGURED, 503, codigo="email_not_configured")
+
+    status, link = _send_password_reset_email(user, request)
+    payload = {"sucesso": True, "mensagem": _RESET_SENT_MESSAGE}
+    if console:
+        # Só em DEBUG: o e-mail não sai do computador, então o link vai na resposta para testar o fluxo.
+        payload.update(mensagem="Modo desenvolvimento: o e-mail não é enviado de verdade. Use o link abaixo.", dev_link=link)
+        return JsonResponse(payload)
+    if status == "throttled":
+        return _error(_RESET_THROTTLED, 429, codigo="throttled")
+    if status == "failed":
+        return _error(_RESET_SEND_FAILED, 502, codigo="send_failed")
+    return JsonResponse(payload)
+
+
+@csrf_exempt
+def frontend_email_check(request):
+    """Valida um e-mail do cadastro: formato, domínio existente e se já tem conta."""
+    from django.contrib.auth import get_user_model
+    from django.core.validators import validate_email
+
+    from .email_check import email_domain_error
+
+    if request.method != "POST":
+        return _error("Use POST.", 405)
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    if _rate_limited(request, "email-check", limit=30, window=300):
+        return _too_many("Muitas verificações seguidas. Aguarde alguns minutos.")
+
+    email = str(data.get("email", "")).strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        return JsonResponse({"sucesso": True, "valido": False, "erro": "Informe um e-mail válido."})
+
+    User = get_user_model()
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+        return JsonResponse({
+            "sucesso": True, "valido": False, "codigo": "email_taken",
+            "erro": "Já existe uma conta com esse e-mail.",
+        })
+    domain_error = email_domain_error(email)
+    if domain_error:
+        return JsonResponse({"sucesso": True, "valido": False, "codigo": "domain_invalid", "erro": domain_error})
+    return JsonResponse({"sucesso": True, "valido": True})
+
+
+@csrf_exempt
+def frontend_password_reset_validate(request):
+    """Confere se o link ainda vale, para o front mostrar o formulário ou o aviso."""
+    if request.method != "POST":
+        return _error("Use POST.", 405)
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+    if _user_from_reset_link(data.get("uid"), data.get("token")) is None:
+        return _error(_RESET_INVALID_LINK, 400, codigo="invalid_token")
+    return JsonResponse({"sucesso": True})
+
+
+@csrf_exempt
+def frontend_password_reset_confirm(request):
+    from django.contrib.auth.password_validation import validate_password
+
+    from .security import clear_login_failures, record_security_event
+
+    if request.method != "POST":
+        return _error("Use POST.", 405)
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+
+    user = _user_from_reset_link(data.get("uid"), data.get("token"))
+    if user is None:
+        return _error(_RESET_INVALID_LINK, 400, codigo="invalid_token")
+
+    password = str(data.get("password", ""))
+    confirmation = str(data.get("password_confirm", password))
+    if not password:
+        return _error("Informe a nova senha.", 400, campos={"password": ["Informe a nova senha."]})
+    if password != confirmation:
+        return _error("As senhas não coincidem.", 400, campos={"password_confirm": ["As senhas não coincidem."]})
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        messages = list(exc.messages)
+        return _error(messages[0], 400, campos={"password": messages})
+
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    clear_login_failures(user)
+    record_security_event(user, "PASSWORD_RESET_COMPLETED")
+    return JsonResponse({"sucesso": True, "mensagem": "Senha redefinida com sucesso. Entre com a nova senha."})

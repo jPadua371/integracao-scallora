@@ -8,19 +8,25 @@
  */
 
 const TOKEN_KEY = "skallora_token";
+/** Disparado quando o servidor recusa o token (sessão expirada ou senha trocada). */
+export const UNAUTHORIZED_EVENT = "scallora:unauthorized";
 const BASE_URL: string = ((import.meta as any).env?.VITE_DJANGO_URL as string | undefined) ?? "";
 
+// "Lembrar de mim" marcado -> localStorage (sobrevive ao fechar o navegador).
+// Desmarcado -> sessionStorage (sai ao fechar a aba/navegador).
 export const getToken = (): string | null => {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 };
 
-export const setToken = (token: string): void => {
+export const setToken = (token: string, remember = true): void => {
   try {
-    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
   } catch {
     /* armazenamento indisponível */
   }
@@ -29,6 +35,7 @@ export const setToken = (token: string): void => {
 export const clearToken = (): void => {
   try {
     localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
   } catch {
     /* armazenamento indisponível */
   }
@@ -65,7 +72,10 @@ export async function djangoRequest<T = any>(path: string, options: RequestOptio
       data = null; // resposta não-JSON (ex.: página de erro do Django)
     }
 
-    if (res.status === 401 && !options.anonymous) clearToken();
+    if (res.status === 401 && !options.anonymous) {
+      clearToken();
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
 
     if (!res.ok) {
       return { ok: false, status: res.status, error: data?.erro ?? `Erro ${res.status} no servidor.`, data };

@@ -6,6 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from .email_check import email_domain_error
 from .models import PerfilUsuario
 
 User = get_user_model()
@@ -57,6 +58,9 @@ class CadastroForm(forms.Form):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(username__iexact=email).exists() or User.objects.filter(email__iexact=email).exists():
             raise ValidationError("Já existe uma conta com esse e-mail.")
+        domain_error = email_domain_error(email)
+        if domain_error:
+            raise ValidationError(domain_error)
         return email
 
     def clean_data_nascimento(self):

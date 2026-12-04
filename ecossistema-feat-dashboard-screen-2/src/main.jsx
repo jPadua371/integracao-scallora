@@ -1,13 +1,19 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
-import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation, useNavigate } from "react-router-dom";
 import SignInSide from "./pages/auth/sign-in-side/SignInSide.jsx";
 import SignUp from "./pages/auth/sign-up/SignUp.jsx";
-import { DashboardShell, ExampleContent as DashboardHomeContent, DarkModeProvider, useDarkMode } from "./components/layout/dashboard-with-collapsible-sidebar";
-import { getToken } from "./services/djangoClient";
+import ResetPassword from "./pages/auth/reset-password/ResetPassword";
+import ForgotPassword from "./pages/auth/forgot-password/ForgotPassword";
+import { DarkModeProvider, useDarkMode } from "./components/layout/dark-mode";
+import { getToken, UNAUTHORIZED_EVENT } from "./services/djangoClient";
 import "./styles.css";
 
 const LandingPage = React.lazy(() => import("./pages/landing/LandingPage"));
+// Dashboard em chunk separado: landing e login abrem sem baixar o painel inteiro.
+const loadDashboardLayout = () => import("./components/layout/dashboard-with-collapsible-sidebar");
+const DashboardShell = React.lazy(() => loadDashboardLayout().then((m) => ({ default: m.DashboardShell })));
+const DashboardHomeContent = React.lazy(() => loadDashboardLayout().then((m) => ({ default: m.ExampleContent })));
 const Products = React.lazy(() => import("./pages/dashboard/products"));
 const HotProducts = React.lazy(() => import("./pages/dashboard/hot-products"));
 const ColetaGeral = React.lazy(() => import("./pages/dashboard/coleta-geral"));
@@ -26,6 +32,17 @@ function PageLoader() {
 
 function RequireAuth() {
   const location = useLocation();
+  const navigate = useNavigate();
+
+  // Token recusado pelo servidor no meio do uso: volta para o login na hora.
+  React.useEffect(() => {
+    const onUnauthorized = () => {
+      navigate("/login", { replace: true, state: { sessionExpired: true, from: { pathname: window.location.pathname } } });
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [navigate]);
+
   if (!getToken()) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
@@ -35,11 +52,13 @@ function RequireAuth() {
 function DashboardLayout() {
   const { isDark, setIsDark } = useDarkMode();
   return (
-    <DashboardShell isDark={isDark} setIsDark={setIsDark}>
-      <React.Suspense fallback={<PageLoader />}>
-        <Outlet />
-      </React.Suspense>
-    </DashboardShell>
+    <React.Suspense fallback={<PageLoader />}>
+      <DashboardShell isDark={isDark} setIsDark={setIsDark}>
+        <React.Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </React.Suspense>
+      </DashboardShell>
+    </React.Suspense>
   );
 }
 
@@ -103,6 +122,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/login" element={<SignInSide />} />
           <Route path="/sign-up" element={<SignUp />} />
           <Route path="/cadastro" element={<SignUp />} />
+          <Route path="/esqueci-senha" element={<ForgotPassword />} />
+          <Route path="/redefinir-senha" element={<ResetPassword />} />
           <Route element={<RequireAuth />}>
             <Route path="/dashboardv2" element={<DashboardHome />} />
             <Route path="/metrics" element={<MetricsPageWrapper />} />

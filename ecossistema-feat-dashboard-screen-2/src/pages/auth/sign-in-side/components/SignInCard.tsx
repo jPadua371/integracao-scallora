@@ -6,147 +6,151 @@ import {
   AuthField,
   AuthHeader,
   AuthPrimaryButton,
+  PasswordField,
 } from '../../components/AuthPrimitives';
-import ForgotPassword from './ForgotPassword';
 import { login } from '../../../../services/authApi';
+import { normalizeEmail, suggestEmail, validateEmail } from '../../validation';
+
+type LocationState = {
+  registered?: boolean;
+  passwordReset?: boolean;
+  sessionExpired?: boolean;
+  email?: string;
+  from?: { pathname?: string };
+} | null;
 
 export default function SignInCard() {
   const navigate = useNavigate();
   const location = useLocation();
-  const locationState = location.state as {
-    registered?: boolean;
-    email?: string;
-    from?: { pathname?: string };
-  } | null;
+  const locationState = location.state as LocationState;
 
-  const [emailError, setEmailError] = React.useState(false);
-  const [emailErrorMessage, setEmailErrorMessage] = React.useState('');
-  const [passwordError, setPasswordError] = React.useState(false);
-  const [passwordErrorMessage, setPasswordErrorMessage] = React.useState('');
-  const [open, setOpen] = React.useState(false);
+  const [email, setEmail] = React.useState(locationState?.email ?? '');
+  const [password, setPassword] = React.useState('');
+  const [remember, setRemember] = React.useState(true);
+  const [touched, setTouched] = React.useState({ email: false, password: false });
   const [submitting, setSubmitting] = React.useState(false);
   const [loginError, setLoginError] = React.useState('');
 
-  const handleClickOpen = () => {
-    setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-  };
-
-  const validateInputs = () => {
-    const email = document.getElementById('email') as HTMLInputElement | null;
-    const password = document.getElementById('password') as HTMLInputElement | null;
-
-    let isValid = true;
-
-    if (!email?.value || !/\S+@\S+\.\S+/.test(email.value)) {
-      setEmailError(true);
-      setEmailErrorMessage('Informe um e-mail válido.');
-      isValid = false;
-    } else {
-      setEmailError(false);
-      setEmailErrorMessage('');
-    }
-
-    if (!password?.value || password.value.length < 6) {
-      setPasswordError(true);
-      setPasswordErrorMessage('A senha deve ter pelo menos 6 caracteres.');
-      isValid = false;
-    } else {
-      setPasswordError(false);
-      setPasswordErrorMessage('');
-    }
-
-    return isValid;
-  };
+  const emailError = validateEmail(email);
+  const passwordError = password ? '' : 'Informe sua senha.';
+  const emailSuggestion = !emailError ? suggestEmail(email) : null;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    if (!validateInputs()) {
+    setTouched({ email: true, password: true });
+    if (emailError || passwordError) {
+      document.getElementById(emailError ? 'email' : 'password')?.focus();
       return;
     }
 
-    const data = new FormData(event.currentTarget);
     setSubmitting(true);
     setLoginError('');
-    const result = await login(
-      String(data.get('email') ?? ''),
-      String(data.get('password') ?? ''),
-    );
+    const result = await login(normalizeEmail(email), password, remember);
     setSubmitting(false);
 
     if (!result.ok) {
-      setLoginError(result.error);
+      setLoginError(
+        result.code === 'invalid_credentials'
+          ? 'E-mail ou senha incorretos. Confira os dados ou redefina sua senha.'
+          : result.error,
+      );
       return;
     }
 
     const fromPath = locationState?.from?.pathname;
     const target =
-      fromPath &&
-      fromPath !== '/' &&
-      fromPath !== '/login' &&
-      fromPath !== '/sign-up' &&
-      fromPath !== '/cadastro'
+      fromPath && !['/', '/login', '/sign-up', '/cadastro', '/redefinir-senha'].includes(fromPath)
         ? fromPath
         : '/dashboardv2';
     navigate(target, { replace: true });
   };
 
+
   return (
     <>
       <AuthHeader
-        title="Entrar"
-        subtitle="Acesse sua conta para gerenciar coletas, catálogo e métricas."
+        title="Bem-vindo de volta"
+        subtitle="Entre para gerenciar seus produtos, divulgações e métricas."
       />
 
       {locationState?.registered ? (
         <AuthAlert variant="success">
-          Conta criada com sucesso! Faça login para acessar seu dashboard.
+          Conta criada com sucesso! Entre com seu e-mail e senha para acessar o painel.
         </AuthAlert>
+      ) : null}
+      {locationState?.passwordReset ? (
+        <AuthAlert variant="success">Senha redefinida! Entre com a sua nova senha.</AuthAlert>
+      ) : null}
+      {locationState?.sessionExpired ? (
+        <AuthAlert variant="info">Sua sessão expirou. Entre novamente para continuar.</AuthAlert>
       ) : null}
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <AuthField
-          key={locationState?.email ?? 'empty'}
-          defaultValue={locationState?.email ?? ''}
           id="email"
           name="email"
           type="email"
+          inputMode="email"
           label="E-mail"
-          placeholder="suaconta@email.com"
+          placeholder="nome@email.com"
           autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           autoFocus={!locationState?.email}
           required
-          error={emailError}
-          errorMessage={emailErrorMessage}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+          error={touched.email && Boolean(emailError)}
+          errorMessage={emailError}
+          hint={
+            emailSuggestion ? (
+              <>
+                Você quis dizer{' '}
+                <button type="button" className="auth-link auth-link--sm" onClick={() => setEmail(emailSuggestion)}>
+                  {emailSuggestion}
+                </button>
+                ?
+              </>
+            ) : undefined
+          }
         />
 
-        <AuthField
+        <PasswordField
           id="password"
           name="password"
-          type="password"
           label="Senha"
-          placeholder="••••••"
+          placeholder="Sua senha"
           autoComplete="current-password"
           autoFocus={Boolean(locationState?.email)}
           required
-          error={passwordError}
-          errorMessage={passwordErrorMessage}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+          error={touched.password && Boolean(passwordError)}
+          errorMessage={passwordError}
         />
 
         <div className="auth-row-between">
-          <AuthCheckbox id="remember" name="remember" value="remember" label="Lembrar de mim" />
-          <button type="button" onClick={handleClickOpen} className="auth-link">
+          <AuthCheckbox
+            id="remember"
+            name="remember"
+            label="Lembrar de mim"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <RouterLink
+            to="/esqueci-senha"
+            state={{ email: emailError ? '' : normalizeEmail(email) }}
+            className="auth-link"
+          >
             Esqueceu sua senha?
-          </button>
+          </RouterLink>
         </div>
 
         {loginError ? <AuthAlert variant="error">{loginError}</AuthAlert> : null}
 
-        <AuthPrimaryButton disabled={submitting}>
+        <AuthPrimaryButton loading={submitting}>
           {submitting ? 'Entrando...' : 'Entrar no painel'}
         </AuthPrimaryButton>
       </form>
@@ -154,11 +158,9 @@ export default function SignInCard() {
       <p className="auth-switch-text">
         Não tem conta?{' '}
         <RouterLink to="/sign-up" className="auth-link">
-          Cadastre-se
+          Cadastre-se grátis
         </RouterLink>
       </p>
-
-      <ForgotPassword open={open} handleClose={handleClose} />
     </>
   );
 }

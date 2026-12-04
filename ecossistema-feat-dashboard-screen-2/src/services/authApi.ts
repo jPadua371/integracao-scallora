@@ -49,15 +49,31 @@ export function setCachedUser(user: UserProfile | null): void {
   }
 }
 
-export async function login(username: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Erro de API com as mensagens por campo devolvidas pelo Django (`campos`). */
+export type AuthFailure = { ok: false; error: string; fields?: Record<string, string[]>; code?: string };
+
+function failure(res: { error: string; data: any }): AuthFailure {
+  return {
+    ok: false,
+    error: res.error,
+    fields: res.data?.campos ?? undefined,
+    code: res.data?.codigo ?? undefined,
+  };
+}
+
+export async function login(
+  username: string,
+  password: string,
+  remember = true,
+): Promise<{ ok: true } | AuthFailure> {
   // O Django guarda o username em minúsculas (e-mail), como na tela de login web.
   const res = await djangoRequest<LoginResponse>("/api/desktop/login/", {
     method: "POST",
     body: { username: username.trim().toLowerCase(), password },
     anonymous: true,
   });
-  if (!res.ok) return { ok: false, error: res.error };
-  setToken(res.data.token);
+  if (!res.ok) return failure(res);
+  setToken(res.data.token, remember);
   setCachedUser(res.data.usuario);
   return { ok: true };
 }
@@ -67,7 +83,7 @@ export async function register(
   email: string,
   password: string,
   extra?: { telefone?: string; nicho?: string },
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | AuthFailure> {
   let timezone = "America/Sao_Paulo";
   try {
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone;
@@ -87,7 +103,7 @@ export async function register(
     },
     anonymous: true,
   });
-  if (!res.ok) return { ok: false, error: res.error };
+  if (!res.ok) return failure(res);
   clearToken();
   setCachedUser(null);
   return { ok: true };
@@ -110,6 +126,65 @@ export async function updateCurrentUser(
   if (!res.ok) return { ok: false, error: res.error };
   setCachedUser(res.data.usuario);
   return { ok: true, user: res.data.usuario };
+}
+
+// ------------------------------------------------------ recuperação de senha
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ ok: true; message: string; devLink?: string } | AuthFailure> {
+  const res = await djangoRequest<{ sucesso: boolean; mensagem: string; dev_link?: string }>(
+    "/api/desktop/password-reset/",
+    {
+      method: "POST",
+      body: { email: email.trim().toLowerCase() },
+      anonymous: true,
+    },
+  );
+  if (!res.ok) return failure(res);
+  return { ok: true, message: res.data.mensagem, devLink: res.data.dev_link };
+}
+
+export type EmailCheckResult =
+  | { status: "ok" }
+  | { status: "invalid"; error: string; code?: string }
+  | { status: "unknown" };
+
+/** Confere no servidor se o domínio do e-mail existe e se já há conta com ele. */
+export async function checkEmailAvailability(email: string): Promise<EmailCheckResult> {
+  const res = await djangoRequest<{ valido: boolean; erro?: string; codigo?: string }>("/api/desktop/email-check/", {
+    method: "POST",
+    body: { email: email.trim().toLowerCase() },
+    anonymous: true,
+  });
+  // Falha de rede/limite: não bloqueia o usuário, o cadastro valida de novo no servidor.
+  if (!res.ok) return { status: "unknown" };
+  if (res.data.valido) return { status: "ok" };
+  return { status: "invalid", error: res.data.erro ?? "E-mail inválido.", code: res.data.codigo };
+}
+
+export async function validatePasswordResetLink(uid: string, token: string): Promise<{ ok: true } | AuthFailure> {
+  const res = await djangoRequest("/api/desktop/password-reset/validate/", {
+    method: "POST",
+    body: { uid, token },
+    anonymous: true,
+  });
+  return res.ok ? { ok: true } : failure(res);
+}
+
+export async function confirmPasswordReset(
+  uid: string,
+  token: string,
+  password: string,
+  passwordConfirm: string,
+): Promise<{ ok: true; message: string } | AuthFailure> {
+  const res = await djangoRequest<{ sucesso: boolean; mensagem: string }>("/api/desktop/password-reset/confirm/", {
+    method: "POST",
+    body: { uid, token, password, password_confirm: passwordConfirm },
+    anonymous: true,
+  });
+  if (!res.ok) return failure(res);
+  return { ok: true, message: res.data.mensagem };
 }
 
 export function logout(): void {

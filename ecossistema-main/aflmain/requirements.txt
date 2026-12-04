@@ -8,6 +8,8 @@ dj-database-url>=2.3,<3
 psycopg[binary]>=3.2,<4
 whitenoise>=6.6
 requests>=2.32,<3
+# Confere se o domínio do e-mail existe (registros MX/A) no cadastro.
+dnspython>=2.6,<3
 beautifulsoup4>=4.12
 gunicorn>=23.0
 cryptography>=44,<47
