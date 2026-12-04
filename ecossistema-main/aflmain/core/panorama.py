@@ -213,6 +213,16 @@ def _chart_bucket_field(filters):
     return "month"
 
 
+_SCRIPT_JSON_ESCAPES = {ord("<"): "\\u003C", ord(">"): "\\u003E", ord("&"): "\\u0026"}
+
+
+def _script_json(value) -> str:
+    """JSON seguro para colar dentro de <script> (nomes coletados não fecham a tag)."""
+    import json
+
+    return json.dumps(value, ensure_ascii=False).translate(_SCRIPT_JSON_ESCAPES)
+
+
 def _build_sales_clicks_chart(user, filters):
     from cpa.models import PerformanceRecord
     from financeiro.models import Commission
@@ -452,9 +462,9 @@ def build_panorama_context(user, params, profile):
         "links": catalog["active_links_count"],
         "ofertas": catalog["offers_count"],
         "enviadas": catalog["offers_sent_count"],
-        "categorias_chart": json.dumps(catalog["categories_chart"], ensure_ascii=False),
-        "marketplaces_chart": json.dumps(catalog["marketplaces_chart"], ensure_ascii=False),
-        "sales_clicks_chart": json.dumps(sales_clicks["data"], ensure_ascii=False),
+        "categorias_chart": _script_json(catalog["categories_chart"]),
+        "marketplaces_chart": _script_json(catalog["marketplaces_chart"]),
+        "sales_clicks_chart": _script_json(sales_clicks["data"]),
         "sales_clicks": sales_clicks,
         "best_profitable_product": best_product,
         "financial_thermometer": thermometer,

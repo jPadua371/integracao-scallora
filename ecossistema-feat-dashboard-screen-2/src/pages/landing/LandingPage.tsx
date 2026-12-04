@@ -1,15 +1,20 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  BarChart3,
   Bell,
+  ChartLine,
   Check,
   Flame,
+  Gem,
+  HandCoins,
+  Megaphone,
   Menu,
   Send,
   Sparkles,
+  Sprout,
   TrendingUp,
+  Truck,
   X,
   Zap,
 } from "lucide-react";
@@ -24,12 +29,47 @@ import tiktokLogo from "../../assets/marketplace/tiktoklogo.svg";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
 import "./landing.css";
 
+const NAV_LINKS = [
+  { href: "#afiliado", label: "Ser afiliado" },
+  { href: "#recursos", label: "Recursos" },
+  { href: "#novo-padrao", label: "Nosso padrão" },
+  { href: "#como-funciona", label: "Como funciona" },
+];
+
 const MARKETPLACES = [
   { name: "Shopee", logo: shopeeLogo, darkBg: false },
   { name: "Mercado Livre", logo: mlLogo, darkBg: false },
   { name: "Amazon", logo: amazonLogo, darkBg: false },
   { name: "Magalu", logo: magaluLogo, darkBg: true },
   { name: "TikTok Shop", logo: tiktokLogo, darkBg: false },
+];
+
+const HERO_BULLETS = [
+  "Multi-marketplaces",
+  "Melhores produtos",
+  "Métricas simplificadas",
+  "Vendas seguras",
+];
+
+const AFILIADO_PILARES = [
+  {
+    icon: Megaphone,
+    title: "Divulgação",
+    description:
+      "Você escolhe produtos físicos já validados no mercado e recebe um link exclusivo para recomendar em suas redes ou canais de contato.",
+  },
+  {
+    icon: Truck,
+    title: "Zero Custo com Estoque",
+    description:
+      "Toda a logística, entrega, processamento de pagamento e atendimento ao cliente final ficam por conta do produtor ou da plataforma.",
+  },
+  {
+    icon: HandCoins,
+    title: "Comissão por Resultado",
+    description:
+      "A cada venda concluída através da sua indicação, o sistema envia uma porcentagem diretamente para a sua conta.",
+  },
 ];
 
 const FEATURES = [
@@ -46,7 +86,7 @@ const FEATURES = [
       "Envie promoções formatadas com seu link de afiliado direto para seus grupos e canais no Telegram.",
   },
   {
-    icon: BarChart3,
+    icon: ChartLine,
     title: "Métricas e ROI Real",
     description:
       "Acompanhe cliques, conversões, faturamento e lucro líquido em um painel claro e sem planilhas.",
@@ -56,6 +96,27 @@ const FEATURES = [
     title: "Remarketing Inteligente",
     description:
       "Reative produtos que mais geram receita e otimize seus horários de envio automaticamente.",
+  },
+];
+
+const NOVO_PADRAO = [
+  {
+    icon: Gem,
+    title: "Produtos com Valor Agregado",
+    description:
+      "Escolha focada em ofertas úteis e bem estruturadas. A venda não precisa ser forçada; basta conectar o público certo ao produto certo — você apenas recomenda algo que resolve um problema real.",
+  },
+  {
+    icon: Sprout,
+    title: "Renda Extra Sustentável",
+    description:
+      "Não vendemos a ideia de “ficar rico dormindo”. Oferecemos o ambiente, os dados, o suporte, a automação e os produtos certos para você construir um complemento financeiro sólido, no seu ritmo.",
+  },
+  {
+    icon: ChartLine,
+    title: "Transparência e Métricas Claras",
+    description:
+      "Acompanhe seus cliques, conversões e comissões em tempo real, com mais previsibilidade e controle sobre o seu desempenho como afiliado.",
   },
 ];
 
@@ -99,13 +160,65 @@ const PARTICLES = [
   { left: "26%", top: "18%", size: 6, dur: "6.5s", delay: "3.1s", dx: "-12px", op: 0.65 },
 ];
 
+/** Atraso escalonado para elementos com data-reveal */
+const revealDelay = (ms: number) =>
+  ({ "--reveal-delay": `${ms}ms` }) as React.CSSProperties;
+
+function SectionHeader({
+  eyebrow,
+  title,
+  subtitle,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <div className="mx-auto max-w-2xl text-center" data-reveal>
+      <span className="sc-eyebrow">{eyebrow}</span>
+      <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+        {title}
+      </h2>
+      {subtitle && (
+        <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-gray-400 sm:text-lg">
+          {subtitle}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+
+  // Revela seções ao rolar a página
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const els = root.querySelectorAll<HTMLElement>("[data-reveal]");
+    if (!("IntersectionObserver" in window)) return;
+
+    root.classList.add("sc-reveal-ready");
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
 
   const handleScenePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage || e.pointerType !== "mouse") return;
     const rect = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
@@ -123,10 +236,11 @@ export default function LandingPage() {
   return (
     <div
       id="top"
+      ref={rootRef}
       className="sc-landing min-h-screen flex flex-col bg-white dark:bg-gray-950 transition-colors"
     >
       {/* Navbar */}
-      <header className="sticky top-0 z-50 border-b border-blue-100 dark:border-gray-800 bg-white/90 dark:bg-gray-950/90 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-blue-100/80 dark:border-gray-800/80 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl">
         <nav className="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 sm:px-10 lg:px-16 py-4">
           <a href="#top" className="flex items-center gap-2.5">
             <img
@@ -139,50 +253,38 @@ export default function LandingPage() {
             </span>
           </a>
 
-          <div className="hidden md:flex items-center gap-10 text-sm font-semibold text-slate-600 dark:text-gray-300">
-            <a
-              href="#recursos"
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            >
-              Recursos
-            </a>
-            <a
-              href="#marketplaces"
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            >
-              Marketplaces
-            </a>
-            <a
-              href="#como-funciona"
-              className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            >
-              Como funciona
-            </a>
+          <div className="hidden lg:flex items-center gap-9 text-sm font-semibold text-slate-600 dark:text-gray-300">
+            {NAV_LINKS.map((link) => (
+              <a key={link.href} href={link.href} className="sc-navlink">
+                {link.label}
+              </a>
+            ))}
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
             <AnimatedThemeToggler />
             <Link
               to="/login"
-              className="rounded-xl border border-blue-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-2.5 text-sm font-semibold text-blue-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-gray-800 transition-colors"
+              className="rounded-md border border-blue-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-5 py-2.5 text-sm font-semibold text-blue-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-gray-800 transition-colors"
             >
               Entrar
             </Link>
             <Link
               to="/sign-up"
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700 transition-colors"
+              className="sc-btn-primary rounded-md px-5 py-2.5 text-sm font-semibold text-white"
             >
               Criar conta
             </Link>
           </div>
 
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2">
             <AnimatedThemeToggler />
             <button
               type="button"
-              className="rounded-lg p-2 text-slate-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-800"
+              className="rounded-md p-2 text-slate-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-800"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Abrir menu"
+              aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -190,38 +292,27 @@ export default function LandingPage() {
         </nav>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-blue-100 dark:border-gray-800 bg-white dark:bg-gray-950 px-6 py-4 flex flex-col gap-3">
-            <a
-              href="#recursos"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200"
-            >
-              Recursos
-            </a>
-            <a
-              href="#marketplaces"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200"
-            >
-              Marketplaces
-            </a>
-            <a
-              href="#como-funciona"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200"
-            >
-              Como funciona
-            </a>
+          <div className="lg:hidden border-t border-blue-100 dark:border-gray-800 bg-white dark:bg-gray-950 px-6 py-4 flex flex-col gap-3">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200"
+              >
+                {link.label}
+              </a>
+            ))}
             <div className="pt-2 flex flex-col gap-2 border-t border-blue-100 dark:border-gray-800">
               <Link
                 to="/login"
-                className="w-full rounded-xl border border-blue-200 dark:border-gray-700 py-2.5 text-center text-sm font-semibold text-blue-700 dark:text-gray-200"
+                className="w-full rounded-md border border-blue-200 dark:border-gray-700 py-2.5 text-center text-sm font-semibold text-blue-700 dark:text-gray-200"
               >
                 Entrar
               </Link>
               <Link
                 to="/sign-up"
-                className="w-full rounded-xl bg-blue-600 py-2.5 text-center text-sm font-semibold text-white"
+                className="w-full rounded-md bg-blue-600 py-2.5 text-center text-sm font-semibold text-white"
               >
                 Criar conta
               </Link>
@@ -232,11 +323,14 @@ export default function LandingPage() {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 via-white to-white dark:from-blue-950/20 dark:via-gray-950 dark:to-gray-950 pt-12 pb-20 sm:pt-16 sm:pb-28">
-        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-6 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
+        <div className="sc-blob sc-blob--1" aria-hidden="true" />
+        <div className="sc-blob sc-blob--2" aria-hidden="true" />
+
+        <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 px-6 sm:px-10 lg:grid-cols-12 lg:gap-12 lg:px-16">
           {/* Hero Copy */}
           <div className="lg:col-span-5 flex flex-col items-start">
             <span
-              className="sc-entra inline-flex items-center gap-2 rounded-full border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-950/60 px-4 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300"
+              className="sc-entra inline-flex items-center gap-2 rounded-full border border-blue-200 dark:border-blue-500/30 bg-white/80 dark:bg-blue-950/60 px-4 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 shadow-sm shadow-blue-600/5"
               style={{ animationDelay: "0ms" }}
             >
               <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
@@ -247,19 +341,16 @@ export default function LandingPage() {
               className="sc-entra mt-6 text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-[3.65rem] lg:leading-[1.07]"
               style={{ animationDelay: "80ms" }}
             >
-              Sua operação roda no automático.{" "}
-              <span className="text-blue-600 dark:text-blue-400">
-                Você só escala.
-              </span>
+              Tudo que um afiliado precisa{" "}
+              <span className="sc-gradient-text">no mesmo ambiente</span>
             </h1>
 
             <p
               className="sc-entra mt-6 max-w-xl text-base leading-relaxed text-slate-600 dark:text-gray-400 sm:text-lg"
               style={{ animationDelay: "160ms" }}
             >
-              Coleta de ofertas quentes, disparos automáticos no Telegram e
-              métricas financeiras em um só lugar — integrado aos maiores
-              marketplaces do Brasil.
+              Coleta de produtos, divulgação automática e análise de métricas
+              em um só lugar — integrado aos maiores marketplaces do Brasil.
             </p>
 
             <div
@@ -268,35 +359,31 @@ export default function LandingPage() {
             >
               <Link
                 to="/sign-up"
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-7 py-4 text-base font-semibold text-white shadow-lg shadow-blue-600/25 hover:bg-blue-700 transition-all"
+                className="sc-btn-primary group inline-flex items-center gap-2 rounded-md px-7 py-4 text-base font-semibold text-white"
               >
                 Começar agora
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-blue-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-7 py-4 text-base font-semibold text-blue-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-gray-800 transition-all"
+                className="inline-flex items-center gap-2 rounded-md border border-blue-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-7 py-4 text-base font-semibold text-blue-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-gray-800 transition-all"
               >
                 Já tenho conta
               </Link>
             </div>
 
             <ul
-              className="sc-entra mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-semibold text-slate-600 dark:text-gray-400 sm:text-sm"
+              className="sc-entra mt-8 grid grid-cols-2 gap-x-6 gap-y-3 text-xs font-semibold text-slate-600 dark:text-gray-400 sm:flex sm:flex-wrap sm:text-sm"
               style={{ animationDelay: "320ms" }}
             >
-              <li className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                Setup em minutos
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                Multi-marketplaces
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                Métricas em tempo real
-              </li>
+              {HERO_BULLETS.map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-blue-100 dark:bg-blue-500/15">
+                    <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  </span>
+                  {item}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -370,6 +457,7 @@ export default function LandingPage() {
                           alt="Painel Scallora (Modo Escuro)"
                           className="hidden dark:block h-full w-full object-contain object-center"
                         />
+                        <span className="lpc-screen-shine" />
                       </div>
                     </div>
                     <div className="lpc-laptop-base">
@@ -413,20 +501,21 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Marketplaces Strip */}
+      {/* Marketplaces Strip (carrossel infinito) */}
       <section
         id="marketplaces"
-        className="border-y border-blue-100 dark:border-gray-800 bg-blue-50/50 dark:bg-gray-900/50 py-12"
+        className="border-y border-blue-100 dark:border-gray-800 bg-blue-50/50 dark:bg-gray-900/50 py-10"
       >
-        <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-10 lg:px-16">
-          <p className="text-center text-xs font-bold uppercase tracking-widest text-blue-600/80 dark:text-blue-400">
-            Integrado aos principais marketplaces
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-10 sm:gap-16">
-            {MARKETPLACES.map((item) => (
+        <p className="px-6 text-center text-xs font-bold uppercase tracking-widest text-blue-600/80 dark:text-blue-400">
+          Integrado aos principais marketplaces
+        </p>
+        <div className="sc-marquee mt-7">
+          <div className="sc-marquee-track">
+            {[...MARKETPLACES, ...MARKETPLACES].map((item, idx) => (
               <div
-                key={item.name}
-                className="flex items-center gap-3 opacity-90 hover:opacity-100 transition-opacity"
+                key={`${item.name}-${idx}`}
+                className="flex shrink-0 items-center gap-3 px-8 sm:px-12"
+                aria-hidden={idx >= MARKETPLACES.length}
               >
                 <span
                   className={
@@ -441,7 +530,7 @@ export default function LandingPage() {
                     className="h-7 w-auto object-contain"
                   />
                 </span>
-                <span className="text-sm font-bold text-slate-700 dark:text-gray-200">
+                <span className="whitespace-nowrap text-sm font-bold text-slate-700 dark:text-gray-200">
                   {item.name}
                 </span>
               </div>
@@ -450,42 +539,124 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* O que é ser um afiliado na prática? */}
+      <section id="afiliado" className="py-24 sm:py-28 bg-white dark:bg-gray-950">
+        <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-10 lg:px-16">
+          <SectionHeader
+            eyebrow="Ser afiliado"
+            title="O que é ser um afiliado na prática?"
+            subtitle="Esqueça fórmulas mágicas. Ser afiliado é atuar como um vendedor digital, conectando boas soluções às pessoas certas."
+          />
+
+          <div className="relative mt-16 grid grid-cols-1 gap-7 md:grid-cols-3">
+            <div className="sc-connector hidden md:block" aria-hidden="true" />
+            {AFILIADO_PILARES.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} data-reveal style={revealDelay(idx * 120)}>
+                  <div className="sc-card group relative h-full overflow-hidden p-8">
+                    <span className="sc-card-number">0{idx + 1}</span>
+                    <div className="sc-icon-badge">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="mt-6 text-xl font-bold text-slate-900 dark:text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-gray-400">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* Features Section */}
       <section
         id="recursos"
-        className="py-24 sm:py-28 bg-white dark:bg-gray-950"
+        className="border-t border-blue-100 dark:border-gray-800 bg-blue-50/40 dark:bg-gray-900/40 py-24 sm:py-28"
       >
         <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-10 lg:px-16">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-blue-400">
-              Recursos
-            </span>
-            <h2 className="mt-2.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-              Tudo o que você precisa para vender mais como afiliado
-            </h2>
-            <p className="mt-4 text-base text-slate-600 dark:text-gray-400 sm:text-lg">
-              Ferramentas pensadas para economizar seu tempo operacional e
-              aumentar sua margem de lucro.
-            </p>
-          </div>
+          <SectionHeader
+            eyebrow="Recursos"
+            title="Ferramentas para cada etapa da sua operação"
+            subtitle="Ferramentas pensadas para economizar seu tempo operacional e aumentar sua margem de lucro."
+          />
 
           <div className="mt-16 grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map((feat) => {
+            {FEATURES.map((feat, idx) => {
               const Icon = feat.icon;
               return (
-                <div
-                  key={feat.title}
-                  className="group rounded-2xl border border-blue-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 transition-all hover:-translate-y-1 hover:border-blue-300 dark:hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-600/10"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                    <Icon className="h-6 w-6" />
+                <div key={feat.title} data-reveal style={revealDelay(idx * 100)}>
+                  <div className="sc-card group h-full p-8">
+                    <div className="sc-icon-badge">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="mt-5 text-lg font-bold text-slate-900 dark:text-white">
+                      {feat.title}
+                    </h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
+                      {feat.description}
+                    </p>
                   </div>
-                  <h3 className="mt-5 text-lg font-bold text-slate-900 dark:text-white">
-                    {feat.title}
-                  </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
-                    {feat.description}
-                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Um novo padrão do mercado */}
+      <section id="novo-padrao" className="sc-dark-band relative overflow-hidden py-24 sm:py-28">
+        <div className="sc-dark-band-grid" aria-hidden="true" />
+        <div className="sc-dark-band-glow" aria-hidden="true" />
+
+        <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-14 px-6 sm:px-10 lg:grid-cols-12 lg:gap-16 lg:px-16">
+          <div className="lg:col-span-5 lg:sticky lg:top-32 lg:self-start" data-reveal>
+            <span className="sc-eyebrow sc-eyebrow--light">Nosso padrão</span>
+            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.1]">
+              Um novo padrão do mercado
+            </h2>
+            <p className="mt-5 text-lg font-semibold leading-relaxed text-blue-200">
+              O Scallora chegou para mudar o jogo: sem promessas irreais, com
+              resultados consistentes.
+            </p>
+            <p className="mt-5 text-base leading-relaxed text-slate-300">
+              O mercado de afiliados foi desgastado por ilusões de ganhos
+              astronômicos da noite para o dia. O Scallora nasce na contramão
+              disso. Nossa plataforma foi construída para quem busca comissões
+              consistentes, trabalhando de forma transparente com produtos que
+              entregam valor de verdade para quem compra.
+            </p>
+            <Link
+              to="/sign-up"
+              className="group mt-8 inline-flex items-center gap-2 rounded-md bg-white px-6 py-3.5 text-sm font-bold text-blue-700 shadow-lg shadow-blue-950/30 transition-colors hover:bg-blue-50"
+            >
+              Quero fazer parte
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+
+          <div className="flex flex-col gap-5 lg:col-span-7">
+            {NOVO_PADRAO.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} data-reveal style={revealDelay(idx * 120)}>
+                  <div className="sc-glass-card flex flex-col gap-5 p-7 sm:flex-row sm:p-8">
+                    <div className="sc-icon-badge sc-icon-badge--glass shrink-0">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-white sm:text-xl">
+                        {item.title}
+                      </h3>
+                      <p className="mt-2.5 text-[15px] leading-relaxed text-slate-300">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -494,35 +665,26 @@ export default function LandingPage() {
       </section>
 
       {/* How It Works */}
-      <section
-        id="como-funciona"
-        className="border-t border-blue-100 dark:border-gray-800 bg-blue-50/40 dark:bg-gray-900/40 py-24 sm:py-28"
-      >
+      <section id="como-funciona" className="py-24 sm:py-28 bg-white dark:bg-gray-950">
         <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-10 lg:px-16">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-600 dark:text-blue-400">
-              Como funciona
-            </span>
-            <h2 className="mt-2.5 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-              Da configuração ao primeiro disparo em 3 passos
-            </h2>
-          </div>
+          <SectionHeader
+            eyebrow="Como funciona"
+            title="Da configuração ao primeiro disparo em 3 passos"
+          />
 
-          <div className="mt-16 grid grid-cols-1 gap-7 md:grid-cols-3">
-            {STEPS.map((item) => (
-              <div
-                key={item.step}
-                className="rounded-2xl border border-blue-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 shadow-sm shadow-blue-950/5"
-              >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-xs font-extrabold text-white">
-                  {item.step}
-                </span>
-                <h3 className="mt-5 text-lg font-bold text-slate-900 dark:text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
-                  {item.description}
-                </p>
+          <div className="relative mt-16 grid grid-cols-1 gap-7 md:grid-cols-3">
+            <div className="sc-connector hidden md:block" aria-hidden="true" />
+            {STEPS.map((item, idx) => (
+              <div key={item.step} data-reveal style={revealDelay(idx * 120)}>
+                <div className="sc-card h-full p-8">
+                  <span className="sc-step-badge">{item.step}</span>
+                  <h3 className="mt-5 text-lg font-bold text-slate-900 dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
+                    {item.description}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
@@ -530,30 +692,36 @@ export default function LandingPage() {
       </section>
 
       {/* Final CTA */}
-      <section className="py-24 bg-white dark:bg-gray-950">
+      <section className="pb-24 bg-white dark:bg-gray-950">
         <div className="mx-auto w-full max-w-[1440px] px-6 sm:px-10 lg:px-16">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-900 px-8 py-16 text-center shadow-xl shadow-blue-600/20 sm:px-16">
-            <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Pronto para automatizar sua operação?
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-base text-blue-100 sm:text-lg">
-              Crie sua conta gratuitamente e centralize seus disparos, produtos
-              e métricas financeiras na Scallora.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
-              <Link
-                to="/sign-up"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-7 py-4 text-base font-bold text-blue-700 shadow-md hover:bg-blue-50 transition-colors"
-              >
-                Criar conta grátis
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-blue-400/60 bg-blue-500/30 px-7 py-4 text-base font-semibold text-white hover:bg-blue-500/50 transition-colors"
-              >
-                Acessar painel
-              </Link>
+          <div
+            className="sc-cta relative overflow-hidden rounded-lg px-8 py-16 text-center sm:px-16 sm:py-20"
+            data-reveal
+          >
+            <div className="sc-cta-grid" aria-hidden="true" />
+            <div className="relative">
+              <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Pronto para automatizar sua operação?
+              </h2>
+              <p className="mx-auto mt-4 max-w-xl text-base text-blue-100 sm:text-lg">
+                Crie sua conta gratuitamente e centralize seus disparos,
+                produtos e métricas financeiras na Scallora.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  to="/sign-up"
+                  className="group inline-flex items-center gap-2 rounded-md bg-white px-7 py-4 text-base font-bold text-blue-700 shadow-md transition-colors hover:bg-blue-50"
+                >
+                  Criar conta grátis
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 rounded-md border border-white/30 bg-white/10 px-7 py-4 text-base font-semibold text-white backdrop-blur transition-colors hover:bg-white/20"
+                >
+                  Acessar painel
+                </Link>
+              </div>
             </div>
           </div>
         </div>

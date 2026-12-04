@@ -1,33 +1,17 @@
 import * as React from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
+import scalloraLogo from '../../../assets/imagens/LogoScallora.png';
+import { AnimatedThemeToggler } from '../../../components/ui/animated-theme-toggler';
+import { PASSWORD_RULES } from '../validation';
 import '../auth.css';
 
 export function ScalloraLogo() {
   return (
-    <div className="auth-logo">
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="2"
-          y="2"
-          width="20"
-          height="20"
-          rx="5"
-          stroke="currentColor"
-          strokeWidth="1.75"
-        />
-        <path
-          d="M14.75 8.5C14.1 7.85 13.15 7.5 12 7.5C10.1 7.5 8.75 8.45 8.75 9.8C8.75 11.2 10.05 11.75 12.1 12.15C14.15 12.55 15.25 13.15 15.25 14.55C15.25 15.95 13.85 16.95 11.9 16.95C10.55 16.95 9.4 16.45 8.7 15.65"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-        />
-      </svg>
-    </div>
+    <Link to="/" className="auth-logo" aria-label="Scallora — página inicial">
+      <img src={scalloraLogo} alt="" className="auth-logo-img" />
+      <span className="auth-logo-text">SCALLORA</span>
+    </Link>
   );
 }
 
@@ -55,37 +39,43 @@ export function GoogleIcon() {
 }
 
 const DEFAULT_BENEFITS = [
-  'Links rastreados e organizados por campanha',
-  'Catálogo atualizado com margem e comissão reais',
-  'Métricas diárias sem planilhas paralelas',
+  'Multi-marketplaces',
+  'Melhores produtos',
+  'Métricas simplificadas',
+  'Vendas seguras',
 ];
 
 interface AuthSplitLayoutProps {
   children: React.ReactNode;
-  quote?: string;
   benefits?: string[];
 }
 
-export function AuthSplitLayout({
-  children,
-  quote = 'Seus links, suas comissões, num lugar só.',
-  benefits = DEFAULT_BENEFITS,
-}: AuthSplitLayoutProps) {
+export function AuthSplitLayout({ children, benefits = DEFAULT_BENEFITS }: AuthSplitLayoutProps) {
   return (
     <div className="auth-root">
       <div className="auth-shell">
-        <header className="auth-mobile-header">
-          <ScalloraLogo />
-        </header>
-
         <aside className="auth-brand-col" aria-label="Sobre o Scallora">
+          <div className="auth-brand-grid" aria-hidden="true" />
+          <div className="auth-brand-glow" aria-hidden="true" />
+
+          <div className="auth-brand-top">
+            <Link to="/" className="auth-logo auth-logo--light" aria-label="Scallora — página inicial">
+              <img src={scalloraLogo} alt="" className="auth-logo-img" />
+              <span className="auth-logo-text">SCALLORA</span>
+            </Link>
+          </div>
+
           <div className="auth-brand-body">
-            <h2 className="auth-brand-quote">{quote}</h2>
+            <span className="auth-brand-eyebrow">Plataforma completa para afiliados</span>
+            <h2 className="auth-brand-quote">
+              Tudo que um afiliado precisa{' '}
+              <span className="auth-brand-quote-accent">no mesmo ambiente</span>
+            </h2>
             <ul className="auth-brand-list">
-              {benefits.slice(0, 3).map((item) => (
+              {benefits.map((item) => (
                 <li key={item} className="auth-brand-item">
                   <span className="auth-brand-marker" aria-hidden="true">
-                    —
+                    <Check size={14} strokeWidth={3} />
                   </span>
                   <span>{item}</span>
                 </li>
@@ -93,11 +83,24 @@ export function AuthSplitLayout({
             </ul>
           </div>
 
-          <span className="auth-brand-footer">Operação de afiliados</span>
+          <span className="auth-brand-footer">© {new Date().getFullYear()} Scallora</span>
         </aside>
 
         <main className="auth-form-col">
-          <div className="auth-form-container">{children}</div>
+          <div className="auth-topbar">
+            <Link to="/" className="auth-back-link">
+              <ArrowLeft size={16} />
+              <span>Voltar ao início</span>
+            </Link>
+            <AnimatedThemeToggler />
+          </div>
+
+          <div className="auth-form-container">
+            <div className="auth-mobile-logo">
+              <ScalloraLogo />
+            </div>
+            {children}
+          </div>
         </main>
       </div>
     </div>
@@ -123,6 +126,10 @@ interface AuthFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
   error?: boolean;
   errorMessage?: string;
+  /** Texto de ajuda exibido quando não há erro. */
+  hint?: React.ReactNode;
+  /** Conteúdo à direita dentro do campo (ex.: botão de mostrar senha). */
+  endAdornment?: React.ReactNode;
 }
 
 export function AuthField({
@@ -130,28 +137,94 @@ export function AuthField({
   label,
   error = false,
   errorMessage,
+  hint,
+  endAdornment,
   className,
   ...inputProps
 }: AuthFieldProps) {
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const showError = error && Boolean(errorMessage);
+  const describedBy = showError ? errorId : hint ? hintId : undefined;
+  const classes = ['auth-input', endAdornment ? 'auth-input--with-end' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div className="auth-field">
       <label className="auth-label" htmlFor={id}>
         {label}
       </label>
-      <input
-        id={id}
-        className={className ? `auth-input ${className}` : 'auth-input'}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error && errorMessage ? errorId : undefined}
-        {...inputProps}
-      />
-      {error && errorMessage ? (
+      <div className="auth-input-wrap">
+        <input
+          id={id}
+          className={classes}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={describedBy}
+          {...inputProps}
+        />
+        {endAdornment ? <div className="auth-input-end">{endAdornment}</div> : null}
+      </div>
+      {showError ? (
         <p id={errorId} className="auth-field-error" role="alert">
           {errorMessage}
         </p>
+      ) : hint ? (
+        <div id={hintId} className="auth-field-hint">
+          {hint}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+type PasswordFieldProps = Omit<AuthFieldProps, 'type' | 'endAdornment'>;
+
+/** Campo de senha com botão para mostrar/ocultar. */
+export function PasswordField(props: PasswordFieldProps) {
+  const [visible, setVisible] = React.useState(false);
+  return (
+    <AuthField
+      {...props}
+      type={visible ? 'text' : 'password'}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      endAdornment={
+        <button
+          type="button"
+          className="auth-icon-btn"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
+          aria-pressed={visible}
+          aria-controls={props.id}
+          title={visible ? 'Ocultar senha' : 'Mostrar senha'}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      }
+    />
+  );
+}
+
+/** Lista das regras de senha, marcando em tempo real as que já foram atendidas. */
+export function PasswordChecklist({ password, showInvalid = false }: { password: string; showInvalid?: boolean }) {
+  return (
+    <ul className="auth-checklist" aria-label="Requisitos da senha">
+      {PASSWORD_RULES.map((rule) => {
+        const ok = rule.test(password);
+        const state = ok ? ' is-ok' : showInvalid ? ' is-invalid' : '';
+        return (
+          <li key={rule.id} className={`auth-checklist-item${state}`}>
+            <span className="auth-checklist-dot" aria-hidden="true">
+              {ok ? <Check size={11} strokeWidth={3.5} /> : null}
+            </span>
+            <span>{rule.label}</span>
+            <span className="sr-only">{ok ? '(atendido)' : '(pendente)'}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -171,11 +244,19 @@ export function AuthCheckbox({ id, label, ...inputProps }: AuthCheckboxProps) {
 
 interface AuthPrimaryButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
+  loading?: boolean;
 }
 
-export function AuthPrimaryButton({ children, ...buttonProps }: AuthPrimaryButtonProps) {
+export function AuthPrimaryButton({ children, loading = false, disabled, ...buttonProps }: AuthPrimaryButtonProps) {
   return (
-    <button type="submit" className="auth-btn-primary" {...buttonProps}>
+    <button
+      type="submit"
+      className="auth-btn-primary"
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...buttonProps}
+    >
+      {loading ? <span className="auth-spinner" aria-hidden="true" /> : null}
       {children}
     </button>
   );
@@ -202,7 +283,7 @@ export function AuthDivider({ label = 'ou' }: { label?: string }) {
 }
 
 interface AuthAlertProps {
-  variant: 'success' | 'error';
+  variant: 'success' | 'error' | 'info';
   children: React.ReactNode;
 }
 

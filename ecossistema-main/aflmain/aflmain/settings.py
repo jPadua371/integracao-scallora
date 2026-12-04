@@ -257,6 +257,17 @@ EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Scallora <no-reply@localhost>')
 
+# Recuperação de senha do front React: o link enviado por e-mail aponta para
+# FRONTEND_URL/redefinir-senha. Sem FRONTEND_URL, usa a própria origem da API
+# (front e API no mesmo domínio, como no deploy da Vercel).
+FRONTEND_URL = config('FRONTEND_URL', default='').strip().rstrip('/')
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=3600, cast=int)
+# Recusa e-mails cujo domínio não existe/não recebe e-mail (consulta DNS MX/A).
+# Desligado nos testes para não depender de rede.
+EMAIL_DOMAIN_CHECK = config('EMAIL_DOMAIN_CHECK', default=not _RUNNING_TESTS, cast=bool)
+# Limite por IP em cadastro, checagem de e-mail e recuperação de senha.
+PUBLIC_RATE_LIMITS = config('PUBLIC_RATE_LIMITS', default=not _RUNNING_TESTS, cast=bool)
+
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/home/'
 LOGOUT_REDIRECT_URL = '/'

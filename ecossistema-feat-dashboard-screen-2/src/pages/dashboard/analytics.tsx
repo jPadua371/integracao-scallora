@@ -24,7 +24,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { motion, AnimatePresence, Variants } from "framer-motion";
-import * as XLSX from "xlsx";
 import { NotificationPopover } from "../../components/ui/notification-popover";
 import { UserNav } from "../../components/ui/user-nav";
 import { AnimatedThemeToggler } from "../../components/ui/animated-theme-toggler";
@@ -460,8 +459,9 @@ function ExportModal({ onClose, dateRange }: { onClose: () => void; dateRange: s
 
   const handleExport = async () => {
     setIsExporting(true);
-    await new Promise((resolve) => setTimeout(resolve, 800));
     try {
+      // Carregado só na hora de exportar: não pesa na abertura da página.
+      const XLSX = await import("xlsx");
       const wb = XLSX.utils.book_new();
       const resumoData = [{ "Período Analisado": dateRange, "Faturamento Total": 32450.0, Comissões: 4850.0, Cliques: 15420, Conversões: 490, "Taxa Conversão (%)": 3.2, "Ticket Médio": 145.2 }];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumoData), "Resumo");

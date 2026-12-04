@@ -23,6 +23,10 @@ urlpatterns = [
     path("api/desktop/products/ingest/", desktop_api.desktop_ingest_product, name="desktop_api_ingest_product"),
     # Endpoints do front React (mesmo token Bearer).
     path("api/desktop/register/", frontend_api.frontend_register, name="frontend_api_register"),
+    path("api/desktop/email-check/", frontend_api.frontend_email_check, name="frontend_api_email_check"),
+    path("api/desktop/password-reset/", frontend_api.frontend_password_reset_request, name="frontend_api_password_reset"),
+    path("api/desktop/password-reset/validate/", frontend_api.frontend_password_reset_validate, name="frontend_api_password_reset_validate"),
+    path("api/desktop/password-reset/confirm/", frontend_api.frontend_password_reset_confirm, name="frontend_api_password_reset_confirm"),
     path("api/desktop/hot-products/", frontend_api.frontend_hot_products, name="frontend_api_hot_products"),
     path("api/desktop/hot-products/refresh/", frontend_api.frontend_hot_products_refresh, name="frontend_api_hot_products_refresh"),
     path("api/desktop/catalog/", frontend_api.frontend_catalog, name="frontend_api_catalog"),

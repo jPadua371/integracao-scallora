@@ -222,14 +222,7 @@ export const DashboardShell = ({ children, isDark, userId = "default_user" }: Da
   );
 };
 
-interface DarkModeContextValue { isDark: boolean; setIsDark: Dispatch<SetStateAction<boolean>>; }
-const DarkModeContext = createContext<DarkModeContextValue | null>(null);
-export const DarkModeProvider = ({ children }: { children: React.ReactNode }) => {
-  const [isDark, setIsDark] = useState(false);
-  useEffect(() => { document.documentElement.classList.toggle("dark", isDark); }, [isDark]);
-  return <DarkModeContext.Provider value={{ isDark, setIsDark }}>{children}</DarkModeContext.Provider>;
-};
-export const useDarkMode = (): DarkModeContextValue => { const ctx = useContext(DarkModeContext); if (!ctx) throw new Error("useDarkMode precisa estar dentro de <DarkModeProvider>"); return ctx; };
+export { DarkModeProvider, useDarkMode } from "./dark-mode";
 
 export const Sidebar = () => {
   const location = useLocation();

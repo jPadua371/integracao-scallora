@@ -254,9 +254,19 @@ class FrontendSettingsAndIntegrationsTests(TestCase):
         listed_after = self.client.get("/api/desktop/integrations/", **self.auth).json()
         self.assertEqual(listed_after["connections"], [])
 
-    def test_serverless_collection_works_for_magalu_and_reports_ml_antibot(self):
+    def test_serverless_collection_requires_magalu_connection_and_rejects_other_marketplaces(self):
         from unittest.mock import MagicMock, patch
+        from integrations.models import MarketplaceConnection
         from .models import Execucao, Produto
+
+        # Sem conta da Magalu conectada, a coleta é recusada.
+        sem_conta = post(self.client, "/api/desktop/magalu/start/", {
+            "marketplace": "magalu", "categorias": ["cozinha"],
+        }, self.token)
+        self.assertEqual(sem_conta.status_code, 403)
+        MarketplaceConnection.objects.create(
+            user=self.user, provider="magalu", status="connected", is_active=True, account_label="Magalu",
+        )
 
         sample_next_data = {
             "props": {
@@ -295,10 +305,8 @@ class FrontendSettingsAndIntegrationsTests(TestCase):
             orphan.refresh_from_db()
             self.assertEqual(orphan.estado, "ERRO")
 
-            fake_resp = MagicMock(status_code=200, text="<html>suspicious-traffic-frontend</html>")
-            with patch("core.ml_controlador.requests.Session.get", return_value=fake_resp):
-                ml = post(self.client, "/api/desktop/magalu/start/", {
-                    "marketplace": "mercadolivre", "categorias": ["cozinha"],
-                }, self.token)
-                self.assertEqual(ml.status_code, 200, ml.content)
-                self.assertEqual(ml.json()["status"]["estado"], "erro")
+            # Só a Magalu está liberada para coleta no momento.
+            ml = post(self.client, "/api/desktop/magalu/start/", {
+                "marketplace": "mercadolivre", "categorias": ["cozinha"],
+            }, self.token)
+            self.assertEqual(ml.status_code, 403, ml.content)

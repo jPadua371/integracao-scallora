@@ -474,6 +474,9 @@ class SecurityEvent(models.Model):
         ("RECOVERY_COMPLETED", "Bloqueio liberado por e-mail"),
         ("DEVICE_TRUSTED", "Dispositivo confiável cadastrado"),
         ("DEVICE_REVOKED", "Dispositivo confiável revogado"),
+        ("PASSWORD_RESET_REQUESTED", "Redefinição de senha solicitada"),
+        ("PASSWORD_RESET_FAILED", "Falha no envio da redefinição de senha"),
+        ("PASSWORD_RESET_COMPLETED", "Senha redefinida por e-mail"),
     )
 
     owner = models.ForeignKey(

@@ -19,6 +19,8 @@
     { "source": "/login", "destination": { "service": "frontend" } },
     { "source": "/sign-up", "destination": { "service": "frontend" } },
     { "source": "/cadastro", "destination": { "service": "frontend" } },
+    { "source": "/esqueci-senha", "destination": { "service": "frontend" } },
+    { "source": "/redefinir-senha", "destination": { "service": "frontend" } },
     { "source": "/dashboardv2", "destination": { "service": "frontend" } },
     { "source": "/metrics", "destination": { "service": "frontend" } },
     { "source": "/divulgacao", "destination": { "service": "frontend" } },
@@ -26,7 +28,6 @@
     { "source": "/hot-products", "destination": { "service": "frontend" } },
     { "source": "/coleta-geral", "destination": { "service": "frontend" } },
     { "source": "/analytics", "destination": { "service": "frontend" } },
-    { "source": "/remarketing", "destination": { "service": "frontend" } },
     { "source": "/settings", "destination": { "service": "frontend" } },
     { "source": "/(.*)", "destination": { "service": "backend" } }
   ]
