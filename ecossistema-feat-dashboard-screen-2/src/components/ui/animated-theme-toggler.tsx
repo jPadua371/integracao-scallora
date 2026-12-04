@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { useDarkMode } from "../layout/dashboard-with-collapsible-sidebar";
+import { useDarkMode } from "../layout/dark-mode";
 
 export const AnimatedThemeToggler = ({ className }: { className?: string }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
