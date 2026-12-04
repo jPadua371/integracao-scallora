@@ -503,7 +503,7 @@ export default function FinancialThermometer({
 
   useEffect(() => {
     if (!backendAvailable || !backendThermometer) return;
-    const isRed = backendThermometer.zone === "red";
+    const isRed = backendThermometer.tone === "red";
     const goalReached =
       Boolean(backendThermometer.goal_configured) &&
       (backendThermometer.goal_percent ?? 0) >= 100;

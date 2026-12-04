@@ -271,7 +271,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
     let active = true;
     fetchBackendSettings()
       .then((res) => {
-        if (!active || !res?.data?.notifications) return;
+        if (!active || !res.ok || !res.data?.notifications) return;
         const { auto_publicar_ofertas, canais_automaticos } = res.data.notifications;
         if (typeof auto_publicar_ofertas === "boolean") {
           setAutoDispatchEnabled(auto_publicar_ofertas);
@@ -374,7 +374,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
               id: p.id,
               name: p.name,
               price: p.price,
-              affiliate_link: p.affiliate_link || affiliateLink,
+              affiliate_link: p.affiliate_link || affiliateUrl.trim() || undefined,
             })),
           },
         }).catch(() => ({ ok: false }));
@@ -384,7 +384,7 @@ export function CentralDivulgacao({ isDark }: DisclosurePageProps) {
             (p) => `• ${p.name}${p.price != null ? ` (R$ ${Number(p.price).toFixed(2)})` : ""}${p.affiliate_link ? ` - ${p.affiliate_link}` : ""}`
           );
           const text = `${title ? title + "\n\n" : ""}Produtos ativos selecionados:\n${lines.join("\n")}`;
-          window.open(`https://t.me/share/url?url=${encodeURIComponent(affiliateLink || "https://scallora.app")}&text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+          window.open(`https://t.me/share/url?url=${encodeURIComponent(affiliateUrl.trim() || "https://scallora.app")}&text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
         }
       }
       showToast(
