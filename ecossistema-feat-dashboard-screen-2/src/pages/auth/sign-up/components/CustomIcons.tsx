@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import SvgIcon from '@mui/material/SvgIcon';
-import scalloraLogoImg from '../../../../assets/imagens/scallora-logo-removebg-preview.png';
+import scalloraLogoImg from '../../../../assets/imagens/LogoScallora.png';
 
 export function ScalloraIcon() {
   return (

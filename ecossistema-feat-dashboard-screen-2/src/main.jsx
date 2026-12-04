@@ -7,6 +7,7 @@ import { DashboardShell, ExampleContent as DashboardHomeContent, DarkModeProvide
 import { getToken } from "./services/djangoClient";
 import "./styles.css";
 
+const LandingPage = React.lazy(() => import("./pages/landing/LandingPage"));
 const Products = React.lazy(() => import("./pages/dashboard/products"));
 const HotProducts = React.lazy(() => import("./pages/dashboard/hot-products"));
 const ColetaGeral = React.lazy(() => import("./pages/dashboard/coleta-geral"));
@@ -86,7 +87,11 @@ function RootEntry() {
   if (getToken()) {
     return <Navigate to="/dashboardv2" replace />;
   }
-  return <SignUp />;
+  return (
+    <React.Suspense fallback={<PageLoader />}>
+      <LandingPage />
+    </React.Suspense>
+  );
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(

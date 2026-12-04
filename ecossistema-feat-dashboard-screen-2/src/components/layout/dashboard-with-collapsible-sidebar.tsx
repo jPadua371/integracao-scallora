@@ -8,7 +8,7 @@ import { FirstLoginGoalsModal } from "../ui/first-login-goals-modal";
 import { UserNav } from "../ui/user-nav";
 import { AnimatedThemeToggler } from "../ui/animated-theme-toggler";
 import FinancialThermometer from "../../pages/dashboard/financial-thermometer";
-import scalloraLogoImg from "../../assets/imagens/scallora-logo-removebg-preview.png";
+import scalloraLogoImg from "../../assets/imagens/LogoScallora.png";
 import { fetchDashboardMetrics, type BackendMetricsResponse } from "../../services/metricsApi";
 
 type ViewportMode = "mobile" | "tablet" | "desktop";
@@ -271,7 +271,7 @@ export const Sidebar = () => {
           <header className="flex h-16 w-full items-center justify-between border-b border-gray-200 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs px-4 shadow-xs">
             <div className="flex items-center gap-3">
               <motion.button type="button" whileTap={{ scale: 0.92 }} onClick={() => setTabletDrawerOpen(true)} aria-label="Abrir menu de navegação" className="p-2 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none"><Menu className="h-5 w-5" /></motion.button>
-              <div className="flex items-center gap-3 select-none"><Logo /><div className="leading-tight"><span className="block text-base font-bold tracking-wider text-emerald-700 dark:text-emerald-400">SCALLORA</span><span className="block text-xs text-teal-600 dark:text-teal-400">Plano Pro</span></div></div>
+              <div className="flex items-center gap-3 select-none"><Logo /><div className="leading-tight"><span className="block font-['Outfit','Plus_Jakarta_Sans',sans-serif] text-base font-extrabold tracking-[0.08em] text-[#0047AB] dark:text-blue-400">SCALLORA</span><span className="block text-xs font-medium text-blue-600 dark:text-blue-300">Plano Pro</span></div></div>
             </div>
           </header>
           <AnimatePresence>
@@ -280,7 +280,7 @@ export const Sidebar = () => {
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={() => setTabletDrawerOpen(false)} className="fixed inset-0 bg-black/40 backdrop-blur-[1px]" />
                 <motion.aside initial={{ x: -272 }} animate={{ x: 0 }} exit={{ x: -272 }} transition={{ type: "spring", stiffness: 320, damping: 32 }} className="fixed top-0 left-0 bottom-0 w-64 flex flex-col border-r border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 shadow-xl">
                   <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200 dark:border-gray-800">
-                    <div className="flex items-center gap-3 select-none"><Logo /><div><span className="block text-base font-bold tracking-wider text-emerald-700 dark:text-emerald-400 leading-tight">SCALLORA</span><span className="block text-xs text-teal-600 dark:text-teal-400">Plano Pro</span></div></div>
+                    <div className="flex items-center gap-3 select-none"><Logo /><div><span className="block font-['Outfit','Plus_Jakarta_Sans',sans-serif] text-base font-extrabold tracking-[0.08em] text-[#0047AB] dark:text-blue-400 leading-tight">SCALLORA</span><span className="block text-xs font-medium text-blue-600 dark:text-blue-300">Plano Pro</span></div></div>
                     <button type="button" onClick={() => setTabletDrawerOpen(false)} aria-label="Fechar menu" className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"><X className="h-4 w-4" /></button>
                   </div>
                   <div className="flex-1 flex flex-col min-h-0">{renderNavLinks(true, () => setTabletDrawerOpen(false))}</div>
@@ -359,8 +359,8 @@ const TitleSection = ({ open }: { open: boolean }) => (
       <div className="flex items-center gap-3">
         <Logo />
         <div className={`transition-opacity duration-200 ${open ? "opacity-100 delay-100" : "opacity-0 pointer-events-none"}`}>
-          <span className="block text-base font-bold tracking-wider text-emerald-700 dark:text-emerald-400 leading-tight">SCALLORA</span>
-          <span className="block text-xs text-teal-600 dark:text-teal-400">Plano Pro</span>
+          <span className="block font-['Outfit','Plus_Jakarta_Sans',sans-serif] text-base font-extrabold tracking-[0.08em] text-[#0047AB] dark:text-blue-400 leading-tight">SCALLORA</span>
+          <span className="block text-xs font-medium text-blue-600 dark:text-blue-300">Plano Pro</span>
         </div>
       </div>
     </div>

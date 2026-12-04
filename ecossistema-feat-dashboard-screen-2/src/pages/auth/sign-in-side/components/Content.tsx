@@ -7,7 +7,7 @@ import AutoGraphRoundedIcon from '@mui/icons-material/AutoGraphRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
-import scalloraLogoImg from '../../../../assets/imagens/scallora-logo-removebg-preview.png';
+import scalloraLogoImg from '../../../../assets/imagens/LogoScallora.png';
 
 const items = [
   {
