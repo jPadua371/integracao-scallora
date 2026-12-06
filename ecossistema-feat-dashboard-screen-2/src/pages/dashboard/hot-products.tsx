@@ -2,11 +2,14 @@ import { useMemo, useState, useEffect, useRef, useCallback } from "react";
 import {
   RefreshCw,
   Search,
-  Flame,
   SlidersHorizontal,
   ChevronDown,
   AlertCircle,
   ArrowUpDown,
+  Percent,
+  Wallet,
+  Package,
+  BadgePercent,
 } from "lucide-react";
 import { motion, Variants, useReducedMotion } from "framer-motion";
 import { NotificationPopover } from "../../components/ui/notification-popover";
@@ -24,7 +27,6 @@ import { fetchCategories } from "../../services/collectionApi";
 import { enrichProductsWithMetrics } from "../../lib/profitability";
 import {
   FiltersPanel,
-  IndexInfoButton,
   MarketplaceChips,
   ProductCard,
   ProductCardSkeleton,
@@ -32,6 +34,8 @@ import {
   ProfitMatrix,
   TopPicks,
   formatRelative,
+  formatBRL,
+  formatPercent,
 } from "../../components/layout/hot-products/HotProductsComponents";
 
 const containerVars: Variants = {
@@ -60,7 +64,7 @@ const normalizeCat = (v?: string | null) =>
   (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const SORT_OPTIONS: readonly { value: SortKey; label: string }[] = [
-  { value: "valueScore", label: "Mais rentavel" },
+  { value: "valueScore", label: "Mais relevantes" },
   { value: "commissionRate", label: "Maior comissão (%)" },
   { value: "commissionPerSale", label: "Maior comissão (R$)" },
   { value: "salesCount30d", label: "Mais vendidos" },
@@ -116,8 +120,8 @@ export function HotProducts({ isDark }: HotProductsProps) {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  const loadProducts = useCallback(async () => {
-    setIsLoading(true);
+  const loadProducts = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     setErrorMessage(null);
     try {
       const data = await getHotProducts();
@@ -302,6 +306,15 @@ export function HotProducts({ isDark }: HotProductsProps) {
     return copy;
   }, [baseFilteredWithoutMarketplace, selectedMarketplaces, sortKey]);
 
+  const summary = useMemo(() => {
+    const list = filteredAndSorted;
+    if (list.length === 0) return null;
+    const avgRate = list.reduce((acc, p) => acc + p.commissionRate, 0) / list.length;
+    const best = list.reduce((a, b) => (b.commissionPerSale > a.commissionPerSale ? b : a));
+    const withDiscount = list.filter((p) => p.discountPercent > 0 && p.previousPrice > p.currentPrice).length;
+    return { count: list.length, avgRate, best, withDiscount };
+  }, [filteredAndSorted]);
+
   const activeAdvancedFiltersCount = useMemo(() => {
     return Object.values(advancedFilters).filter((v) => v.trim() !== "").length;
   }, [advancedFilters]);
@@ -391,11 +404,8 @@ export function HotProducts({ isDark }: HotProductsProps) {
               Produtos em Alta
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 flex items-center gap-1.5 flex-wrap">
-            <span>
-              Compare comissão por venda, volume mensal e índice de rentabilidade entre marketplaces.
-            </span>
-            <IndexInfoButton />
+          <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
+            Os produtos que mais valem a pena divulgar agora e quanto você ganha em cada venda.
           </p>
         </div>
 
@@ -406,6 +416,45 @@ export function HotProducts({ isDark }: HotProductsProps) {
         </div>
       </motion.div>
 
+      {!isLoading && !errorMessage && summary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          {[
+            { icon: Package, label: "Oportunidades", value: String(summary.count), hint: "nos filtros atuais" },
+            {
+              icon: Percent,
+              label: "Comissão média",
+              value: formatPercent(Math.round(summary.avgRate * 10) / 10),
+              hint: "sobre o preço dos produtos",
+            },
+            {
+              icon: Wallet,
+              label: "Maior comissão",
+              value: formatBRL(summary.best.commissionPerSale),
+              hint: summary.best.name,
+            },
+            { icon: BadgePercent, label: "Com desconto", value: String(summary.withDiscount), hint: "preço abaixo do anterior" },
+          ].map(({ icon: Icon, label, value, hint }) => (
+            <div
+              key={label}
+              className="min-w-0 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</p>
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+                  <Icon className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
+                {value}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400" title={hint}>
+                {hint}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <motion.div
         initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -413,7 +462,7 @@ export function HotProducts({ isDark }: HotProductsProps) {
           duration: prefersReducedMotion ? 0 : 0.35,
           delay: prefersReducedMotion ? 0 : 0.08,
         }}
-        className="flex flex-col lg:flex-row lg:items-center gap-2.5 mb-4"
+        className="flex flex-col lg:flex-row lg:items-center gap-2.5 mb-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-2.5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
           <div className="relative flex-1 min-w-0 sm:max-w-xs">
@@ -596,6 +645,7 @@ export function HotProducts({ isDark }: HotProductsProps) {
             {filteredAndSorted.map((p) => (
               <motion.div
                 key={p.id}
+                className="h-full"
                 variants={prefersReducedMotion ? undefined : itemVars}
               >
                 <ProductCard
@@ -618,6 +668,7 @@ export function HotProducts({ isDark }: HotProductsProps) {
           onCopy={() => handleCopyLink(previewProduct)}
         />
       )}
+
     </motion.div>
   );
 }

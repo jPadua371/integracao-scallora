@@ -43,7 +43,7 @@ export const TIER_LABELS: Record<Tier, string> = {
   good: "Bom",
   regular: "Regular",
   weak: "Fraco",
-  unknown: "Sem dados de vendas",
+  unknown: "Sem nota",
 };
 
 export const FLAG_LABELS: Record<Flag, string> = {
@@ -93,8 +93,14 @@ export function enrichProductsWithMetrics(
       0.5 * commissionRateRank + 0.5 * commissionBrlRank;
 
     if (product.salesCount30d === null) {
+      // Sem dados de vendas (caso da Magalu): usa a nota de oportunidade do servidor,
+      // que combina comissão, desconto, nicho e preferências do usuário.
       const valueScore =
-        product.valueScore !== undefined ? product.valueScore : null;
+        product.valueScore !== undefined
+          ? product.valueScore
+          : typeof product.backendScore === "number"
+            ? Math.round(product.backendScore)
+            : null;
       return {
         ...product,
         commissionPerSale,

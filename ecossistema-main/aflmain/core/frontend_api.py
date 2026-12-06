@@ -41,9 +41,14 @@ from .models import (
     TrustedDevice,
 )
 from .recommendations import (
+    COMMISSION_SOURCE_ESTIMATE,
     atualizar_produtos_quentes,
-    effective_commission_rate,
+    commission_rate_key,
+    commission_rate_with_source,
     estimate_commission_per_sale,
+    load_commission_rates,
+    normalize_platform,
+    normalize_text,
 )
 from .template_service import garantir_templates_nativos, normalizar_chave
 
@@ -141,14 +146,25 @@ def _num(value):
     return float(value) if value is not None else None
 
 
-def _hot_product_json(produto, ranking=None):
+_COMMISSION_NOTES = {
+    "produto": "Comissão informada para este produto.",
+    "marketplace": "Comissão real lida do selo do Parceiro Magalu na página do produto.",
+    "categoria": "Sua taxa cadastrada para esta categoria.",
+    "estimada": (
+        "Estimativa: o marketplace não publica a comissão nas páginas de produto. "
+        "Informe a sua taxa (painel do parceiro) para ver o valor real."
+    ),
+}
+
+
+def _hot_product_json(produto, ranking=None, rates=None):
     try:
         afiliado = produto.afiliado
     except Afiliado.DoesNotExist:
         afiliado = None
     link = (afiliado.link_afiliado or "").strip() if afiliado else ""
-    taxa_comissao, _ = effective_commission_rate(produto)
-    comissao_venda, _origem = estimate_commission_per_sale(produto)
+    taxa_comissao, origem_taxa = commission_rate_with_source(produto, rates)
+    comissao_venda, _origem = estimate_commission_per_sale(produto, rates)
     atual = _num(produto.preco_atual)
     anterior = _num(produto.preco_anterior)
     return {
@@ -165,6 +181,9 @@ def _hot_product_json(produto, ranking=None):
         "updatedAt": produto.atualizado_em.isoformat() if produto.atualizado_em else None,
         "commissionRate": float(taxa_comissao),
         "commissionPerSale": _num(comissao_venda),
+        "commissionSource": origem_taxa,
+        "commissionNote": _COMMISSION_NOTES.get(origem_taxa, ""),
+        "productUrl": produto.url_produto,
         # vendas_count é o acumulado informado pela fonte (None = sem dado).
         "salesCount30d": produto.vendas_count,
         "backendScore": float(ranking.score) if ranking else None,
@@ -178,7 +197,8 @@ def _hot_products_payload(user):
         .select_related("produto", "produto__afiliado")
         .order_by("-score", "-calculado_em")
     )
-    return [_hot_product_json(item.produto, item) for item in ranking[:200]]
+    rates = load_commission_rates(user.pk)
+    return [_hot_product_json(item.produto, item, rates) for item in ranking[:200]]
 
 
 @desktop_auth_required
@@ -197,6 +217,129 @@ def frontend_hot_products_refresh(request):
     user = request.desktop_user
     atualizar_produtos_quentes(user, forcar=True)
     return JsonResponse({"sucesso": True, "produtos": _hot_products_payload(user)})
+
+
+# ------------------------------------------------------ tabela de comissões
+
+def _commission_rates_payload(user):
+    """Taxas cadastradas + categorias do catálogo com a taxa usada hoje em cada uma."""
+    from .models import TaxaComissaoCategoria
+
+    rates = load_commission_rates(user.pk)
+    salvas = {
+        (t.marketplace, t.categoria_chave): t
+        for t in TaxaComissaoCategoria.objects.filter(owner=user)
+    }
+    grupos: dict[tuple[str, str], dict] = {}
+    for produto in Produto.objects.filter(owner=user).only(
+        "pk", "nome", "marketplace", "categoria", "comissao_porcentagem", "comissao_valor", "preco_atual", "owner_id",
+    ):
+        key = commission_rate_key(produto.marketplace, produto.categoria)
+        if not key[1]:
+            continue
+        grupo = grupos.setdefault(key, {
+            "marketplace": key[0],
+            "marketplaceName": produto.marketplace,
+            "categoria": (produto.categoria or "").strip(),
+            "produtos": 0,
+            "estimada": None,
+        })
+        grupo["produtos"] += 1
+        if grupo["estimada"] is None:
+            # Estimativa que valeria sem a taxa do usuário (referência para preencher).
+            taxa, origem = commission_rate_with_source(produto, {})
+            if origem == COMMISSION_SOURCE_ESTIMATE:
+                grupo["estimada"] = float(taxa)
+    for key, taxa in salvas.items():
+        grupos.setdefault(key, {
+            "marketplace": key[0], "marketplaceName": key[0], "categoria": taxa.categoria,
+            "produtos": 0, "estimada": None,
+        })
+    categorias = []
+    for key, grupo in sorted(grupos.items(), key=lambda kv: (kv[0][0], kv[1]["categoria"].casefold())):
+        taxa = rates.get(key)
+        categorias.append({**grupo, "taxa": float(taxa) if taxa is not None else None})
+    return {"sucesso": True, "categorias": categorias}
+
+
+@desktop_auth_required
+def frontend_commission_rates(request):
+    """GET lista as categorias e taxas; PUT grava {taxas: [{marketplace, categoria, taxa|null}]}."""
+    from .models import TaxaComissaoCategoria
+
+    user = request.desktop_user
+    if request.method == "GET":
+        return JsonResponse(_commission_rates_payload(user))
+    if request.method != "PUT":
+        return _error("Use GET ou PUT.", 405)
+    data = _json_body(request)
+    if data is None or not isinstance(data.get("taxas"), list):
+        return _error("Envie {\"taxas\": [...]}.")
+    if len(data["taxas"]) > 500:
+        return _error("Envie no máximo 500 categorias por vez.")
+
+    alteracoes = []
+    for i, item in enumerate(data["taxas"]):
+        if not isinstance(item, dict):
+            return _error(f"Item {i + 1} inválido.")
+        marketplace = normalize_platform(item.get("marketplace"))
+        categoria = str(item.get("categoria") or "").strip()[:120]
+        chave = normalize_text(categoria)[:120]
+        if not marketplace or not chave:
+            return _error(f"Item {i + 1}: informe marketplace e categoria.")
+        bruto = item.get("taxa")
+        if bruto in (None, ""):
+            alteracoes.append((marketplace, categoria, chave, None))
+            continue
+        try:
+            taxa = Decimal(str(bruto).replace(",", ".")).quantize(Decimal("0.01"))
+        except Exception:
+            return _error(f"Taxa inválida para {categoria}.", 400, campos={"taxa": [categoria]})
+        if not (Decimal("0.01") <= taxa <= Decimal("30.00")):
+            return _error(f"A taxa de {categoria} deve ficar entre 0,01% e 30%.", 400, campos={"taxa": [categoria]})
+        alteracoes.append((marketplace, categoria, chave, taxa))
+
+    with transaction.atomic():
+        for marketplace, categoria, chave, taxa in alteracoes:
+            filtro = {"owner": user, "marketplace": marketplace, "categoria_chave": chave}
+            if taxa is None:
+                TaxaComissaoCategoria.objects.filter(**filtro).delete()
+            else:
+                TaxaComissaoCategoria.objects.update_or_create(
+                    **filtro, defaults={"categoria": categoria, "taxa": taxa},
+                )
+    # O ranking usa a comissão: recalcula para refletir as taxas novas.
+    atualizar_produtos_quentes(user, forcar=True)
+    return JsonResponse(_commission_rates_payload(user))
+
+
+@desktop_auth_required
+def frontend_product_commission(request, pk):
+    """PUT {taxa: número|null}: comissão real de um produto específico (null limpa)."""
+    if request.method != "PUT":
+        return _error("Use PUT.", 405)
+    produto = Produto.objects.filter(owner=request.desktop_user, pk=pk).first()
+    if produto is None:
+        return _error("Produto não encontrado.", 404)
+    data = _json_body(request)
+    if data is None:
+        return _error("JSON inválido.")
+    bruto = data.get("taxa")
+    if bruto in (None, ""):
+        taxa = Decimal("0.00")
+    else:
+        try:
+            taxa = Decimal(str(bruto).replace(",", ".")).quantize(Decimal("0.01"))
+        except Exception:
+            return _error("Taxa inválida.", 400, campos={"taxa": ["Informe um número."]})
+        if not (Decimal("0.01") <= taxa <= Decimal("30.00")):
+            return _error("A taxa deve ficar entre 0,01% e 30%.", 400, campos={"taxa": ["Entre 0,01% e 30%."]})
+    produto.comissao_porcentagem = taxa
+    produto.comissao_valor = Decimal("0.00")
+    produto.save(update_fields=["comissao_porcentagem", "comissao_valor", "atualizado_em"])
+    atualizar_produtos_quentes(request.desktop_user, forcar=True)
+    ranking = ProdutoQuente.objects.filter(owner=request.desktop_user, produto=produto).first()
+    return JsonResponse({"sucesso": True, "produto": _hot_product_json(produto, ranking)})
 
 
 # -------------------------------------------------------------- categorias
@@ -266,15 +409,15 @@ ORDERING = {
 _url_validator = URLValidator(schemes=["http", "https"])
 
 
-def _catalog_json(produto):
+def _catalog_json(produto, rates=None):
     try:
         afiliado = produto.afiliado
     except Afiliado.DoesNotExist:
         afiliado = None
     link = (afiliado.link_afiliado or "").strip() if afiliado else ""
     platform = MARKETPLACE_TO_PLATFORM.get(str(produto.marketplace).upper(), "outros")
-    taxa_comissao, _ = effective_commission_rate(produto)
-    comissao_venda, _ = estimate_commission_per_sale(produto)
+    taxa_comissao, origem_taxa = commission_rate_with_source(produto, rates)
+    comissao_venda, _ = estimate_commission_per_sale(produto, rates)
     return {
         "id": str(produto.pk),
         "name": produto.nome,
@@ -283,6 +426,7 @@ def _catalog_json(produto):
         "category": produto.categoria,
         "price": _num(produto.preco_atual),
         "commission_percentage": float(taxa_comissao),
+        "commission_source": origem_taxa,
         "commission_fixed_value": float(comissao_venda or produto.comissao_valor or 0),
         "affiliate_link": link,
         "original_url": produto.url_produto,
@@ -388,11 +532,12 @@ def frontend_catalog(request):
     except ValueError:
         return _error("page e page_size devem ser inteiros.")
     page = Paginator(qs, page_size).get_page(page_number)
+    _rates = load_commission_rates(user.pk)
     return JsonResponse({
         "count": page.paginator.count,
         "next": page_number + 1 if page.has_next() else None,
         "previous": page_number - 1 if page.has_previous() else None,
-        "results": [_catalog_json(p) for p in page.object_list],
+        "results": [_catalog_json(p, _rates) for p in page.object_list],
     })
 
 

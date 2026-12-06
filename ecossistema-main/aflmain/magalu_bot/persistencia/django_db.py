@@ -59,9 +59,13 @@ def salvar_produto_resultado(execucao_id, categoria, url_produto, dados, numero=
             "preco_anterior": preco_anterior,
             "preco_atual": preco_atual,
             "imagem_url": dados.get("imagem_url") or "",
-            "comissao_porcentagem": comissao_porcentagem,
-            "comissao_valor": comissao_valor,
         }
+        # Sem leitura nesta coleta (0) não apaga o que já existe: nem o valor real lido
+        # antes do selo do Parceiro Magalu, nem a taxa que o usuário digitou na tela.
+        if comissao_porcentagem > 0:
+            product_defaults["comissao_porcentagem"] = comissao_porcentagem
+        if comissao_valor > 0:
+            product_defaults["comissao_valor"] = comissao_valor
         if str(dados.get("descricao") or "").strip():
             product_defaults["descricao"] = str(dados["descricao"]).strip()[:5000]
         if dados.get("vendas_count") not in (None, ""):

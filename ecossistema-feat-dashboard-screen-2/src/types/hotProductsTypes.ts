@@ -18,6 +18,9 @@ export type SortKey =
   | "priceDesc"
   | "recent";
 
+/** De onde vem a taxa de comissão exibida. */
+export type CommissionSource = "marketplace" | "produto" | "categoria" | "estimada";
+
 export interface Product {
   id: string;
   name: string;
@@ -31,6 +34,12 @@ export interface Product {
   updatedAt: string;
   commissionRate: number; // porcentagem (ex: 8.5 = 8,5%)
   salesCount30d: number | null; // null = sem dados de vendas
+  commissionSource?: CommissionSource;
+  commissionNote?: string;
+  productUrl?: string;
+  hasAffiliateLink?: boolean;
+  backendScore?: number | null; // nota 0–100 do ranking do servidor
+  backendReason?: string;
 
   // Campos derivados opcionais (podem vir pré-calculados do back-end no futuro)
   commissionPerSale?: number;

@@ -1,616 +1,398 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { animate, motion, useReducedMotion } from "framer-motion";
 import {
-  motion,
-  animate,
-  useMotionValue,
-  useTransform,
-  useReducedMotion,
-} from "framer-motion";
-import {
-  Thermometer,
-  Flame,
+  ArrowDownRight,
+  ArrowUpRight,
   CheckCircle2,
-  AlertTriangle,
-  Info,
-  MousePointerClick,
-  Percent,
-  CalendarCheck2,
-  Lightbulb,
+  Gauge,
+  Target,
+  Thermometer,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import type { BackendThermometer } from "../../services/metricsApi";
 
-export type HealthLevel = "critical" | "warning" | "healthy" | "excellent";
-
-export interface FinancialFactorInput {
-  id: "clicks" | "conversion" | "consistency";
-  label: string;
-  value: number;
-  delta?: string | null;
-  hint: string;
-}
-
 interface FinancialThermometerProps {
-  score?: number;
-  factors?: FinancialFactorInput[];
   backendThermometer?: BackendThermometer | null;
   isDark?: boolean;
   setIsDark?: (value: boolean) => void;
 }
 
-const DEFAULT_FACTORS: FinancialFactorInput[] = [
-  {
-    id: "clicks",
-    label: "Cliques nos Links",
-    value: 82,
-    delta: "+14%",
-    hint: "Volume de acessos gerados pelas suas divulgações.",
-  },
-  {
-    id: "conversion",
-    label: "Taxa de Conversão",
-    value: 64,
-    delta: "+6%",
-    hint: "Percentual de cliques que resultaram em vendas confirmadas.",
-  },
-  {
-    id: "consistency",
-    label: "Consistência",
-    value: 78,
-    delta: "+9%",
-    hint: "Regularidade na publicação de novos links de afiliado.",
-  },
-];
+type Tone = "red" | "yellow" | "green";
 
-const FACTOR_ICONS: Record<FinancialFactorInput["id"], typeof MousePointerClick> = {
-  clicks: MousePointerClick,
-  conversion: Percent,
-  consistency: CalendarCheck2,
-};
+const EASE = [0.22, 1, 0.36, 1] as const;
+const GOAL_SETTINGS_URL = "/settings?tab=preferences";
 
-const LEVEL_CONFIG: Record<
-  HealthLevel,
-  {
-    label: string;
-    badgeBg: string;
-    badgeText: string;
-    badgeBorder: string;
-    summary: string;
-    icon: typeof Flame;
-  }
+const TONE: Record<
+  Tone,
+  { label: string; pill: string; fill: string; dot: string; icon: typeof TrendingUp }
 > = {
-  critical: {
-    label: "Crítico",
-    badgeBg: "bg-red-500/8 dark:bg-red-500/12",
-    badgeText: "text-red-700 dark:text-red-400",
-    badgeBorder: "border-red-500/20",
-    summary: "Volume de cliques e conversões abaixo do esperado para o período.",
-    icon: AlertTriangle,
+  red: {
+    label: "Abaixo do investido",
+    pill: "bg-red-50 text-red-700 ring-red-600/15 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-400/20",
+    fill: "from-red-500 to-red-400",
+    dot: "bg-red-500",
+    icon: TrendingDown,
   },
-  warning: {
-    label: "Atenção",
-    badgeBg: "bg-amber-500/8 dark:bg-amber-500/12",
-    badgeText: "text-amber-700 dark:text-amber-400",
-    badgeBorder: "border-amber-500/20",
-    summary: "Há fluxo de tráfego, mas a conversão em vendas ainda apresenta margem de ajuste.",
-    icon: AlertTriangle,
+  yellow: {
+    label: "No positivo",
+    pill: "bg-amber-50 text-amber-700 ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
+    fill: "from-amber-500 to-amber-400",
+    dot: "bg-amber-500",
+    icon: TrendingUp,
   },
-  healthy: {
-    label: "Saudável",
-    badgeBg: "bg-emerald-500/8 dark:bg-emerald-500/12",
-    badgeText: "text-emerald-700 dark:text-emerald-400",
-    badgeBorder: "border-emerald-500/20",
-    summary: "Operação equilibrada, com ritmo constante de tráfego e comissões recorrentes.",
+  green: {
+    label: "Meta batida",
+    pill: "bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20",
+    fill: "from-emerald-500 to-emerald-400",
+    dot: "bg-emerald-500",
     icon: CheckCircle2,
   },
-  excellent: {
-    label: "Excelente",
-    badgeBg: "bg-emerald-500/8 dark:bg-emerald-500/12",
-    badgeText: "text-emerald-700 dark:text-emerald-400",
-    badgeBorder: "border-emerald-500/20",
-    summary: "Desempenho elevado em tráfego, consistência e conversão de ofertas.",
-    icon: Flame,
-  },
 };
 
-function computeHealthLevel(score: number): HealthLevel {
-  if (score >= 85) return "excellent";
-  if (score >= 70) return "healthy";
-  if (score >= 40) return "warning";
-  return "critical";
-}
-
-function generateOperationalInsight(factors: FinancialFactorInput[]): string {
-  const clicks = factors.find((f) => f.id === "clicks")?.value ?? 0;
-  const conversion = factors.find((f) => f.id === "conversion")?.value ?? 0;
-  const consistency = factors.find((f) => f.id === "consistency")?.value ?? 0;
-
-  if (clicks >= 70 && conversion < 55) {
-    return "O volume de cliques está alto, mas a conversão indica atrito na oferta. Revise os produtos divulgados e a aderência das páginas de destino.";
-  }
-
-  if (conversion < 55) {
-    return "A taxa de conversão é o principal ponto de alavancagem agora. Avalie a competitividade de preço e a qualidade das páginas de destino.";
-  }
-
-  if (consistency < 60) {
-    return "A oscilação na frequência de divulgação reduz o alcance orgânico. Estabeleça uma cadência regular de novos links para estabilizar o retorno.";
-  }
-
-  if (clicks < 55) {
-    return "A conversão está saudável, mas o volume de tráfego limita o faturamento. Amplie a distribuição dos links nos canais de maior resposta.";
-  }
-
-  if (clicks >= 75 && conversion >= 75 && consistency >= 75) {
-    return "Tráfego, conversão e cadência operam em equilíbrio. Escale os produtos de maior margem mantendo a frequência atual.";
-  }
-
-  return "Bom ritmo de cliques e consistência. Priorizar ofertas com comissão acima de 20% pode elevar a eficiência do retorno sem aumentar o esforço.";
-}
-
-const AnimatedNumber = ({
-  target,
-  duration = 0.95,
-}: {
-  target: number;
-  duration?: number;
-}) => {
-  const prefersReducedMotion = useReducedMotion();
-  const count = useMotionValue(prefersReducedMotion ? target : 0);
-  const [display, setDisplay] = useState(prefersReducedMotion ? Math.round(target) : 0);
-
-  useEffect(() => {
-    if (prefersReducedMotion) {
-      count.set(target);
-      setDisplay(Math.round(target));
-      return;
-    }
-
-    const controls = animate(count, target, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
-    });
-    return () => controls.stop();
-  }, [target, duration, count, prefersReducedMotion]);
-
-  return <span className="tabular-nums">{display}</span>;
-};
-
-const GaugeArc = ({
-  score,
-  level,
-}: {
-  score: number;
-  level: HealthLevel;
-}) => {
-  const prefersReducedMotion = useReducedMotion();
-  const clampedScore = Math.max(0, Math.min(100, score));
-
-  const cx = 120;
-  const cy = 130;
-  const radius = 94;
-  const stroke = 16;
-
-  const polarToCartesian = (pct: number, r = radius) => {
-    const angleRad = Math.PI * (1 - pct / 100);
-    return {
-      x: cx + r * Math.cos(angleRad),
-      y: cy - r * Math.sin(angleRad),
-    };
-  };
-
-  const describeSegment = (startPct: number, endPct: number) => {
-    const start = polarToCartesian(startPct);
-    const end = polarToCartesian(endPct);
-    return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
-  };
-
-  const gapPct = 0.83;
-  const zones = [
-    {
-      id: "red" as const,
-      start: 0,
-      end: 40 - gapPct / 2,
-      color: "#ef4444",
-      active: clampedScore < 40,
-    },
-    {
-      id: "yellow" as const,
-      start: 40 + gapPct / 2,
-      end: 70 - gapPct / 2,
-      color: "#f59e0b",
-      active: clampedScore >= 40 && clampedScore < 70,
-    },
-    {
-      id: "green" as const,
-      start: 70 + gapPct / 2,
-      end: 100,
-      color: "#10b981",
-      active: clampedScore >= 70,
-    },
-  ];
-
-  const boundaryMarkers = [
-    { value: 0, pct: 0, anchor: "end" as const, dx: -4, dy: 3 },
-    { value: 40, pct: 40, anchor: "end" as const, dx: -2, dy: -2 },
-    { value: 70, pct: 70, anchor: "start" as const, dx: 2, dy: -2 },
-    { value: 100, pct: 100, anchor: "start" as const, dx: 4, dy: 3 },
-  ];
-
-  const targetAngle = -90 + clampedScore * 1.8;
-  const needleAngle = useMotionValue(prefersReducedMotion ? targetAngle : -90);
-
-  useEffect(() => {
-    if (prefersReducedMotion) {
-      needleAngle.set(targetAngle);
-      return;
-    }
-
-    const controls = animate(needleAngle, targetAngle, {
-      duration: 0.95,
-      ease: [0.22, 1, 0.36, 1],
-    });
-    return () => controls.stop();
-  }, [targetAngle, needleAngle, prefersReducedMotion]);
-
-  const needlePoints = useTransform(needleAngle, (deg) => {
-    const rad = ((deg - 90) * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-    const perpX = -sin;
-    const perpY = cos;
-
-    const tipLength = radius - stroke / 2 - 2;
-    const tailLength = 10;
-    const halfBaseWidth = 4;
-
-    const tipX = cx + tipLength * cos;
-    const tipY = cy + tipLength * sin;
-
-    const leftX = cx + halfBaseWidth * perpX;
-    const leftY = cy + halfBaseWidth * perpY;
-
-    const tailX = cx - tailLength * cos;
-    const tailY = cy - tailLength * sin;
-
-    const rightX = cx - halfBaseWidth * perpX;
-    const rightY = cy - halfBaseWidth * perpY;
-
-    return `${tipX.toFixed(2)},${tipY.toFixed(2)} ${leftX.toFixed(2)},${leftY.toFixed(2)} ${tailX.toFixed(2)},${tailY.toFixed(2)} ${rightX.toFixed(2)},${rightY.toFixed(2)}`;
+const brl = (value: number, compact = false) =>
+  value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    ...(compact && Math.abs(value) >= 10_000
+      ? { notation: "compact", maximumFractionDigits: 1 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   });
 
-  const levelLabel = LEVEL_CONFIG[level].label;
+const pct = (value: number) =>
+  `${value.toLocaleString("pt-BR", { maximumFractionDigits: value >= 100 || value <= -100 ? 0 : 1 })}%`;
 
-  return (
-    <div
-      role="meter"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={clampedScore}
-      aria-label="Score geral da operação"
-      className="relative w-full max-w-[260px] mx-auto select-none flex flex-col items-center"
-    >
-      <span className="sr-only">
-        {clampedScore} de 100, nível {levelLabel}
-      </span>
-
-      <svg
-        viewBox="0 0 240 145"
-        width="100%"
-        className="block overflow-visible"
-        aria-hidden="true"
-      >
-        {/* 1. Arco dividido em 3 faixas de cor com pontas retas */}
-        {zones.map((zone) => (
-          <path
-            key={zone.id}
-            d={describeSegment(zone.start, zone.end)}
-            fill="none"
-            stroke={zone.color}
-            strokeWidth={stroke}
-            strokeLinecap="butt"
-            style={{
-              opacity: zone.active ? 1 : 0.3,
-              transition: "opacity 300ms ease",
-            }}
-          />
-        ))}
-
-        {/* 2. Rótulos externos nos limites (0, 40, 70, 100) */}
-        {boundaryMarkers.map((marker) => {
-          const pos = polarToCartesian(marker.pct, radius + stroke / 2 + 8);
-          return (
-            <text
-              key={marker.value}
-              x={pos.x + marker.dx}
-              y={pos.y + marker.dy}
-              textAnchor={marker.anchor}
-              className="fill-gray-400 dark:fill-gray-500 text-[10px] font-medium tabular-nums"
-            >
-              {marker.value}
-            </text>
-          );
-        })}
-
-        {/* 3. Agulha afilada no pivô (120, 130) */}
-        <motion.polygon
-          points={needlePoints}
-          fill="currentColor"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-          className="text-gray-900 dark:text-gray-100 stroke-white dark:stroke-gray-900"
-        />
-
-        {/* 4. Pequeno pino central do ponteiro (sem círculo externo ao redor do número) */}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={4.5}
-          className="fill-gray-900 dark:fill-gray-100"
-        />
-      </svg>
-
-      {/* Número limpo abaixo do ponteiro, sem círculo ao redor */}
-      <div
-        aria-hidden="true"
-        className="-mt-1 flex items-baseline justify-center gap-0.5"
-      >
-        <span className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-50 leading-none">
-          <AnimatedNumber target={clampedScore} duration={0.95} />
-        </span>
-        <span className="text-xs font-medium text-gray-400 dark:text-gray-500 leading-none">
-          /100
-        </span>
-      </div>
-    </div>
-  );
+const num = (value: unknown) => {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : 0;
 };
 
-const FactorRow = ({ factor }: { factor: FinancialFactorInput }) => {
-  const Icon = FACTOR_ICONS[factor.id];
-  const clampedValue = Math.max(0, Math.min(100, factor.value));
-  const hasRealDelta = Boolean(factor.delta && factor.delta.trim().length > 0);
-
-  const barTone =
-    clampedValue >= 70
-      ? "bg-emerald-500/85 dark:bg-emerald-400/80"
-      : clampedValue >= 40
-      ? "bg-amber-500/85 dark:bg-amber-400/80"
-      : "bg-red-500/85 dark:bg-red-400/80";
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 min-w-0">
-          <Icon className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500 shrink-0" />
-          <span className="font-medium text-gray-600 dark:text-gray-300 truncate">
-            {factor.label}
-          </span>
-          <span
-            className="text-gray-400/80 hover:text-gray-600 dark:hover:text-gray-300 cursor-help shrink-0 transition-colors"
-            title={factor.hint}
-          >
-            <Info className="h-3 w-3" />
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {hasRealDelta && (
-            <span className="text-[11px] font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
-              {factor.delta}
-            </span>
-          )}
-          <span className="text-xs font-semibold tabular-nums text-gray-900 dark:text-gray-100 w-9 text-right">
-            <AnimatedNumber target={clampedValue} duration={0.8} />%
-          </span>
-        </div>
-      </div>
-
-      <div className="w-full bg-gray-100 dark:bg-gray-800/80 rounded-full h-1 overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${clampedValue}%` }}
-          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-          className={`h-full rounded-full ${barTone}`}
-        />
-      </div>
-    </div>
-  );
-};
-
-const formatBRL = (val?: number | null) =>
-  typeof val === "number" && Number.isFinite(val)
-    ? `R$ ${val.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : "—";
-
-export default function FinancialThermometer({
-  score,
-  factors,
-  backendThermometer,
-}: FinancialThermometerProps) {
-  const hasBackend = backendThermometer !== undefined && backendThermometer !== null;
-  const backendAvailable = hasBackend && backendThermometer.status === "available";
-
-  const derivedScore = useMemo(() => {
-    if (typeof score === "number") return score;
-    if (!hasBackend) return 0;
-    if (!backendAvailable) return 0;
-    if (backendThermometer.tone === "green") return 88;
-    if (backendThermometer.tone === "yellow") return 55;
-    return 22;
-  }, [score, hasBackend, backendAvailable, backendThermometer]);
-
-  const clampedScore = Math.max(0, Math.min(100, derivedScore));
-  const level = computeHealthLevel(clampedScore);
-  const config = LEVEL_CONFIG[level];
-  const LevelIcon = config.icon;
-
-  const badgeText = hasBackend
-    ? backendAvailable
-      ? backendThermometer.label || config.label
-      : "Sem dados"
-    : config.label;
-
-  const summaryText = hasBackend
-    ? backendThermometer.reason || config.summary
-    : config.summary;
-
-  const activeFactors: FinancialFactorInput[] = useMemo(() => {
-    if (factors) return factors;
-    if (hasBackend && !backendAvailable) return [];
-    if (backendAvailable) {
-      const pctReturn = Math.round(backendThermometer.value_percent ?? 0);
-      const pctCost = Math.round(backendThermometer.cost_percent ?? 0);
-      const pctGoal = backendThermometer.goal_configured
-        ? Math.round(backendThermometer.goal_percent ?? 0)
-        : 0;
-      return [
-        {
-          id: "clicks",
-          label: `Retorno (${formatBRL(backendThermometer.returned)})`,
-          value: pctReturn,
-          hint: "Comissões aprovadas no ROI Manager no mês.",
-        },
-        {
-          id: "conversion",
-          label: `Custo (${formatBRL(backendThermometer.cost)})`,
-          value: pctCost,
-          hint: "Despesas registradas no ROI Manager no mês.",
-        },
-        {
-          id: "consistency",
-          label: backendThermometer.goal_configured
-            ? `Meta (${formatBRL(backendThermometer.goal)})`
-            : "Meta mensal (não configurada)",
-          value: pctGoal,
-          hint: "Meta mensal de retorno configurada no perfil.",
-        },
-      ];
-    }
-    return DEFAULT_FACTORS;
-  }, [factors, hasBackend, backendAvailable, backendThermometer]);
-
-  const operationalInsight = useMemo(() => {
-    if (hasBackend && !backendAvailable) {
-      return backendThermometer.reason || "Registre comissões aprovadas e despesas no ROI Manager para ativar o termômetro.";
-    }
-    if (backendAvailable) {
-      const profit = backendThermometer.profit ?? 0;
-      return `Resultado operacional no período: ${formatBRL(profit)}. ${backendThermometer.reason ?? ""}`.trim();
-    }
-    return generateOperationalInsight(activeFactors);
-  }, [hasBackend, backendAvailable, backendThermometer, activeFactors]);
+/** Valor em reais que conta do zero até o alvo (respeita "reduzir movimento"). */
+function AnimatedCurrency({ value, className }: { value: number; className?: string }) {
+  const reduce = useReducedMotion();
+  const [display, setDisplay] = useState(reduce ? value : 0);
 
   useEffect(() => {
-    if (!backendAvailable || !backendThermometer) return;
-    const isRed = backendThermometer.tone === "red";
-    const goalReached =
-      Boolean(backendThermometer.goal_configured) &&
-      (backendThermometer.goal_percent ?? 0) >= 100;
-
-    if (isRed && !sessionStorage.getItem("scallora_notif_red")) {
-      sessionStorage.setItem("scallora_notif_red", "1");
-      window.dispatchEvent(
-        new CustomEvent("scallora:direct-notification", {
-          detail: {
-            id: `thermometer-red-${Date.now()}`,
-            title: "Alerta: Termômetro Financeiro no Vermelho",
-            description:
-              "Seu desempenho financeiro entrou na zona vermelha. Revise seus investimentos e links de divulgação.",
-          },
-        })
-      );
+    if (reduce) {
+      setDisplay(value);
+      return;
     }
+    const controls = animate(0, value, { duration: 0.9, ease: EASE, onUpdate: setDisplay });
+    return () => controls.stop();
+  }, [value, reduce]);
 
-    if (goalReached && !sessionStorage.getItem("scallora_notif_goal")) {
-      sessionStorage.setItem("scallora_notif_goal", "1");
-      window.dispatchEvent(
-        new CustomEvent("scallora:direct-notification", {
-          detail: {
-            id: `thermometer-goal-${Date.now()}`,
-            title: "Meta Mensal Atingida!",
-            description:
-              "Parabéns! Você atingiu 100% da sua meta mensal de retorno cadastrada.",
-          },
-        })
-      );
-    }
-  }, [backendAvailable, backendThermometer]);
+  return <span className={`tabular-nums ${className ?? ""}`}>{brl(display)}</span>;
+}
+
+/* =========================================================
+   Régua do termômetro: retorno subindo contra investimento e meta
+========================================================= */
+function ThermometerScale({
+  returned,
+  cost,
+  goal,
+  tone,
+}: {
+  returned: number;
+  cost: number;
+  goal: number | null;
+  tone: Tone;
+}) {
+  const reduce = useReducedMotion();
+  // Folga de 15% para o fim da régua não colar no maior valor.
+  const max = Math.max(returned, cost, goal ?? 0, 1) * 1.15;
+  const at = (v: number) => Math.max(0, Math.min(100, (v / max) * 100));
+
+  const costAt = at(cost);
+  const goalAt = goal ? at(goal) : null;
+  const returnedAt = at(returned);
 
   return (
-    <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-6 shadow-xs h-full flex flex-col justify-between">
+    <div className="relative pt-7 pb-10">
+      {/* Meta: rótulo acima da régua */}
+      {goalAt !== null && (
+        <Marker at={goalAt} position="top" label="Meta" value={brl(goal!, true)} />
+      )}
+
+      <div
+        className="relative h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
+        role="meter"
+        aria-label="Retorno do mês em relação ao investimento e à meta"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(max)}
+        aria-valuenow={Math.round(returned)}
+        aria-valuetext={`Retorno de ${brl(returned)}; investimento de ${brl(cost)}${goal ? `; meta de ${brl(goal)}` : ""}`}
+      >
+        {/* Zonas: abaixo do investido / entre investido e meta / acima da meta */}
+        <div className="absolute inset-y-0 left-0 bg-red-500/10" style={{ width: `${costAt}%` }} />
+        <div
+          className="absolute inset-y-0 bg-amber-500/10"
+          style={{ left: `${costAt}%`, width: `${(goalAt ?? 100) - costAt}%` }}
+        />
+        {goalAt !== null && (
+          <div className="absolute inset-y-0 right-0 bg-emerald-500/10" style={{ left: `${goalAt}%` }} />
+        )}
+
+        <motion.div
+          className={`absolute inset-y-0 left-0 rounded-full bg-gradient-to-r ${TONE[tone].fill}`}
+          initial={{ width: reduce ? `${returnedAt}%` : 0 }}
+          animate={{ width: `${returnedAt}%` }}
+          transition={{ duration: reduce ? 0 : 0.9, ease: EASE }}
+        />
+      </div>
+
+      {/* Investimento: rótulo abaixo da régua */}
+      <Marker at={costAt} position="bottom" label="Investimento" value={brl(cost, true)} />
+    </div>
+  );
+}
+
+function Marker({
+  at,
+  position,
+  label,
+  value,
+}: {
+  at: number;
+  position: "top" | "bottom";
+  label: string;
+  value: string;
+}) {
+  // Rótulo alinhado pela borda quando o marcador está perto das pontas.
+  const align = at < 15 ? "left-0" : at > 85 ? "right-0" : "left-1/2 -translate-x-1/2";
+  return (
+    <div
+      className={`pointer-events-none absolute ${position === "top" ? "top-0" : "bottom-0"}`}
+      style={{ left: `${at}%` }}
+      aria-hidden="true"
+    >
+      <span
+        className={`absolute ${position === "top" ? "top-[22px] h-[22px]" : "bottom-[30px] h-[22px]"} -translate-x-1/2 w-0.5 rounded-full bg-gray-900/70 dark:bg-gray-100/70`}
+      />
+      <span
+        className={`absolute ${align} ${position === "top" ? "top-0" : "bottom-0"} whitespace-nowrap text-[11px] leading-4`}
+      >
+        <span className="text-gray-500 dark:text-gray-400">{label} </span>
+        <span className="font-medium text-gray-900 dark:text-gray-100 tabular-nums">{value}</span>
+      </span>
+    </div>
+  );
+}
+
+/* =========================================================
+   Próximo passo, em reais, conforme a faixa atual
+========================================================= */
+function nextStep(tone: Tone, returned: number, cost: number, goal: number | null) {
+  if (tone === "red") {
+    return {
+      title: `Faltam ${brl(cost - returned)} para cobrir o investimento`,
+      text: "Priorize os produtos com maior comissão por venda até o retorno passar das despesas do mês.",
+    };
+  }
+  if (tone === "green" && goal) {
+    return {
+      title: `Meta superada em ${brl(returned - goal)}`,
+      text: "Bom momento para subir a meta ou reforçar a divulgação dos produtos que mais converteram.",
+    };
+  }
+  if (goal) {
+    return {
+      title: `Faltam ${brl(goal - returned)} para a meta`,
+      text: `Você já cumpriu ${pct((returned / goal) * 100)} da meta mensal de retorno.`,
+    };
+  }
+  return {
+    title: "Operação no positivo",
+    text: "Defina uma meta mensal de retorno para acompanhar quanto falta para chegar lá.",
+    cta: true,
+  };
+}
+
+/* =========================================================
+   Componente principal
+========================================================= */
+export default function FinancialThermometer({ backendThermometer }: FinancialThermometerProps) {
+  const data = backendThermometer ?? null;
+  const available = data?.status === "available";
+
+  const returned = num(data?.returned);
+  const cost = num(data?.cost);
+  const profit = data?.profit !== undefined ? num(data.profit) : returned - cost;
+  const goal = data?.goal_configured && data.goal ? num(data.goal) : null;
+  const tone: Tone = data?.tone ?? "yellow";
+  const roi = cost > 0 ? (profit / cost) * 100 : null;
+  const goalProgress = goal ? (returned / goal) * 100 : null;
+
+  // Notificações de zona vermelha e meta atingida (uma vez por sessão).
+  useEffect(() => {
+    if (!available || !data) return;
+    const notify = (key: string, title: string, description: string) => {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      window.dispatchEvent(
+        new CustomEvent("scallora:direct-notification", {
+          detail: { id: `${key}-${Date.now()}`, title, description },
+        }),
+      );
+    };
+    if (data.tone === "red") {
+      notify(
+        "scallora_notif_red",
+        "Alerta: Termômetro Financeiro no Vermelho",
+        "O retorno do mês está abaixo do que foi investido. Revise seus investimentos e links de divulgação.",
+      );
+    }
+    if (data.goal_configured && num(data.goal_percent) >= 100 && returned >= num(data.goal)) {
+      notify(
+        "scallora_notif_goal",
+        "Meta Mensal Atingida!",
+        "Parabéns! Você atingiu 100% da sua meta mensal de retorno cadastrada.",
+      );
+    }
+  }, [available, data, returned]);
+
+  const ToneIcon = TONE[tone].icon;
+  const step = available ? nextStep(tone, returned, cost, goal) : null;
+
+  return (
+    <section
+      aria-labelledby="thermometer-title"
+      className="h-full flex flex-col rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm p-5 sm:p-6"
+    >
       {/* Cabeçalho */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Thermometer className="h-4 w-4 text-gray-400 dark:text-gray-500 shrink-0" />
-            <h3 className="text-base font-semibold tracking-tight text-gray-900 dark:text-gray-100 truncate">
-              Termômetro Financeiro
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+            <Thermometer className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 id="thermometer-title" className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              Termômetro financeiro
             </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Retorno × investimento no mês</p>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            ROI Manager · saúde da operação
+        </div>
+        {available && (
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${TONE[tone].pill}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${TONE[tone].dot}`} />
+            {TONE[tone].label}
+          </span>
+        )}
+      </header>
+
+      {available ? (
+        <>
+          {/* Resultado */}
+          <div className="mt-6">
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Resultado do mês</p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <AnimatedCurrency
+                value={profit}
+                className={`text-3xl font-semibold tracking-tight ${
+                  profit < 0 ? "text-red-600 dark:text-red-400" : "text-gray-900 dark:text-gray-50"
+                }`}
+              />
+              {roi !== null && (
+                <span
+                  className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${
+                    roi >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                  }`}
+                  title="Retorno sobre o investimento: resultado ÷ investimento"
+                >
+                  {roi >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                  ROI {pct(roi)}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 mb-2">
+            <ThermometerScale returned={returned} cost={cost} goal={goal} tone={tone} />
+          </div>
+
+          {/* Números que compõem o resultado */}
+          <dl className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-gray-800 rounded-lg border border-gray-100 dark:border-gray-800">
+            <div className="px-3 py-2.5">
+              <dt className="flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+                <span className={`h-1.5 w-1.5 rounded-full ${TONE[tone].dot}`} /> Retorno
+              </dt>
+              <dd className="mt-0.5 truncate text-sm font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                {brl(returned, true)}
+              </dd>
+            </div>
+            <div className="px-3 py-2.5">
+              <dt className="text-[11px] text-gray-500 dark:text-gray-400">Investimento</dt>
+              <dd className="mt-0.5 truncate text-sm font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                {brl(cost, true)}
+              </dd>
+            </div>
+            <div className="px-3 py-2.5">
+              <dt className="text-[11px] text-gray-500 dark:text-gray-400">Meta</dt>
+              <dd className="mt-0.5 truncate text-sm font-semibold text-gray-900 dark:text-gray-100 tabular-nums">
+                {goalProgress !== null ? (
+                  pct(Math.min(goalProgress, 999))
+                ) : (
+                  <Link
+                    to={GOAL_SETTINGS_URL}
+                    className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Definir
+                  </Link>
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          {/* Próximo passo */}
+          {step && (
+            <div className="mt-auto pt-5">
+              <div className="flex items-start gap-3 rounded-lg bg-gray-50 p-3.5 dark:bg-gray-800/50">
+                <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white text-gray-700 ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-200 dark:ring-gray-700">
+                  {goal && tone !== "red" ? <Target className="h-3.5 w-3.5" /> : <ToneIcon className="h-3.5 w-3.5" />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-gray-900 dark:text-gray-100">{step.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                    {step.text}{" "}
+                    {"cta" in step && step.cta && (
+                      <Link to={GOAL_SETTINGS_URL} className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                        Definir meta
+                      </Link>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        /* Sem dados suficientes: explica o que falta, sem números inventados */
+        <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500">
+            <Gauge className="h-6 w-6" />
+          </span>
+          <p className="mt-4 text-sm font-semibold text-gray-900 dark:text-gray-100">
+            {data?.status === "insufficient_data" ? "Dados insuficientes no período" : "Sem movimentação no período"}
           </p>
-        </div>
-
-        <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium shrink-0 ${
-            hasBackend && !backendAvailable
-              ? "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700"
-              : `${config.badgeBg} ${config.badgeText} ${config.badgeBorder}`
-          }`}
-        >
-          <LevelIcon className="h-3 w-3 shrink-0" />
-          <span>{badgeText}</span>
-        </span>
-      </div>
-
-      {/* Velocímetro com Agulha Central sem círculo externo ao redor do número */}
-      <div className="my-3 flex flex-col items-center">
-        <GaugeArc score={clampedScore} level={level} />
-
-        {/* Legenda das 3 faixas com intervalos */}
-        <div className="flex items-center justify-center gap-3.5 mt-2 text-[10px] text-gray-500 dark:text-gray-400">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-red-500" />
-            <span>0–39</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
-            <span>40–69</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <span>70–100</span>
-          </span>
-        </div>
-
-        <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2.5 leading-relaxed max-w-[320px]">
-          {summaryText}
-        </p>
-      </div>
-
-      {/* Indicadores Financeiros */}
-      {activeFactors.length > 0 && (
-        <div className="space-y-3.5 pt-4 border-t border-gray-100 dark:border-gray-800/90">
-          {activeFactors.map((factor) => (
-            <FactorRow key={factor.id} factor={factor} />
-          ))}
+          <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            {data?.reason ||
+              "O termômetro compara as comissões aprovadas do mês com as despesas registradas."}
+          </p>
+          <Link
+            to={GOAL_SETTINGS_URL}
+            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <Target className="h-3.5 w-3.5" /> Configurar meta mensal
+          </Link>
         </div>
       )}
 
-      {/* Insight da Operação */}
-      <div className="mt-5 p-3.5 rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 flex items-start gap-2.5">
-        <Lightbulb className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-            Insight da operação
-          </p>
-          <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-relaxed mt-0.5">
-            {operationalInsight}
-          </p>
-        </div>
-      </div>
-    </div>
+      <p className="mt-4 text-[10px] leading-relaxed text-gray-400 dark:text-gray-500">
+        Retorno = comissões aprovadas · Investimento = despesas registradas no mesmo período
+      </p>
+    </section>
   );
 }

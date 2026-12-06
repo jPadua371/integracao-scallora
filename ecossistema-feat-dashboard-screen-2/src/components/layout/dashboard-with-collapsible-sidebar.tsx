@@ -772,6 +772,9 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
   const effectiveLoading = isLoading || (fetchingMetrics && !backendData);
   const bestProduct = currentMetrics.bestProduct;
   const hasBestProduct = Boolean(bestProduct && bestProduct.estimatedCommission > 0);
+  // Há vendas, mas o ranking por produto precisa de despesas vinculadas a cada produto.
+  const bestProductBlocked = backendData?.best_profitable_product?.status === "insufficient_data";
+  const bestProductReason = backendData?.best_profitable_product?.reason;
   const periodSubtitle = backendData?.period?.label || PERIOD_SUBTITLES[dateRange];
 
   const standardCards = [
@@ -926,7 +929,7 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
                       )}
                     </div>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 truncate">
-                      {hasBestProduct ? periodSubtitle : "sem comissões no período"}
+                      {hasBestProduct ? periodSubtitle : bestProductBlocked ? "sem base para comparar" : "sem comissões no período"}
                     </p>
                   </div>
 
@@ -953,8 +956,11 @@ export const ExampleContent = ({ isDark, setIsDark, isLoading = false, metricsOv
                         </button>
                       </>
                     ) : (
-                      <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                        {PERIOD_EMPTY_LABELS[dateRange]}
+                      <span
+                        className="text-xs text-gray-500 dark:text-gray-400 truncate"
+                        title={bestProductBlocked ? bestProductReason : undefined}
+                      >
+                        {bestProductBlocked ? "Vincule as despesas aos produtos" : PERIOD_EMPTY_LABELS[dateRange]}
                       </span>
                     )}
                   </div>

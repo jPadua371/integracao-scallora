@@ -1,14 +1,6 @@
-import { useState, useId, useEffect } from "react";
+import { useState, useEffect } from "react";
 
-const MAGALU_INFLUENCER_URL = "https://www.influenciador.magazineluiza.com.br/";
 
-function getProductActionUrl(product: { platform?: string; affiliateUrl: string }): string {
-  const platform = (product.platform || "").toLowerCase();
-  if (platform.includes("magalu") || platform.includes("magazine")) {
-    return MAGALU_INFLUENCER_URL;
-  }
-  return product.affiliateUrl;
-}
 import {
   AlertTriangle,
   TrendingUp,
@@ -18,12 +10,10 @@ import {
   Check,
   Image as ImageIcon,
   X,
-  Flame,
-  Info,
-  Trophy,
   ChevronDown,
   ChevronUp,
   RotateCcw,
+  ShieldAlert,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import type {
@@ -126,6 +116,9 @@ export const formatPercent = (val: number) =>
     maximumFractionDigits: 1,
   })}%`;
 
+const hasDiscount = (p: { previousPrice: number; currentPrice: number; discountPercent: number }) =>
+  p.discountPercent > 0 && p.previousPrice > p.currentPrice;
+
 export const formatRelative = (iso: string) => {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
@@ -187,99 +180,6 @@ const TIER_STYLES: Record<
     hex: "#9ca3af",
   },
 };
-
-/* =========================================================
-   1. ValueBar — Barra do Índice de Rentabilidade (0–100)
-========================================================= */
-export function ValueBar({
-  valueScore,
-  tier,
-  showInfoTooltip = false,
-}: {
-  valueScore: number | null;
-  tier: Tier;
-  showInfoTooltip?: boolean;
-}) {
-  const style = TIER_STYLES[tier];
-  const widthPercent =
-    valueScore === null ? 0 : Math.max(4, Math.min(100, valueScore));
-
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-600 dark:text-gray-400">
-          <span>Índice de rentabilidade</span>
-          {showInfoTooltip && <IndexInfoButton />}
-        </span>
-        <span
-          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${style.badge}`}
-        >
-          <span>{TIER_LABELS[tier]}</span>
-          {valueScore !== null && <span>· {valueScore}/100</span>}
-        </span>
-      </div>
-
-      <div
-        className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
-        role="progressbar"
-        aria-label="Índice de rentabilidade"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={valueScore ?? 0}
-        aria-valuetext={
-          valueScore === null
-            ? "Sem dados de vendas"
-            : `${valueScore} de 100 — ${TIER_LABELS[tier]}`
-        }
-      >
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${style.bar}`}
-          style={{ width: `${widthPercent}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================
-   Ícone Info com explicação curta do índice
-========================================================= */
-export function IndexInfoButton() {
-  const [open, setOpen] = useState(false);
-  const tooltipId = useId();
-
-  return (
-    <span
-      className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((prev) => !prev);
-        }}
-        aria-label="Como funciona o índice de rentabilidade"
-        aria-expanded={open}
-        aria-describedby={open ? tooltipId : undefined}
-        className="inline-flex items-center justify-center h-5 w-5 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-      >
-        <Info className="h-3.5 w-3.5" />
-      </button>
-
-      {open && (
-        <span
-          id={tooltipId}
-          role="tooltip"
-          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-56 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-[11px] font-normal leading-snug text-gray-700 dark:text-gray-200 shadow-lg z-30 pointer-events-none"
-        >
-          Combina comissão e volume de vendas. Se um dos dois for baixo, o índice cai.
-        </span>
-      )}
-    </span>
-  );
-}
 
 /* =========================================================
    2. FlagBadge — Alertas de Perfil do Produto
@@ -440,7 +340,7 @@ export function FiltersPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
             Comissão mínima (%)
@@ -454,23 +354,6 @@ export function FiltersPanel({
             placeholder="Ex: 5"
             value={filters.minCommissionRate}
             onChange={(e) => updateField("minCommissionRate", e.target.value)}
-            className="h-9 px-3 text-xs rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
-            Índice mínimo (0–100)
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={100}
-            step="5"
-            placeholder="Ex: 50"
-            value={filters.minValueScore}
-            onChange={(e) => updateField("minValueScore", e.target.value)}
             className="h-9 px-3 text-xs rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           />
         </label>
@@ -512,7 +395,7 @@ export function FiltersPanel({
 }
 
 /* =========================================================
-   5. TopPicks — "Os 3 que mais valem a pena agora"
+   5. TopPicks — destaques do momento
 ========================================================= */
 export function TopPicks({
   products,
@@ -532,156 +415,108 @@ export function TopPicks({
 
   if (topThree.length === 0) return null;
 
-  const MEDALS = [
-    {
-      rank: "1º",
-      badgeClass:
-        "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700",
-    },
-    {
-      rank: "2º",
-      badgeClass:
-        "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700",
-    },
-    {
-      rank: "3º",
-      badgeClass:
-        "bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-700",
-    },
-  ];
-
   return (
-    <section
-      aria-labelledby="top-picks-heading"
-      className="mb-6 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-xs"
-    >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-amber-500 shrink-0" />
-          <h2
-            id="top-picks-heading"
-            className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100"
-          >
-            Os 3 que mais valem a pena agora
+    <section aria-labelledby="top-picks-heading" className="mb-6">
+      <div className="mb-3 flex items-end justify-between gap-2">
+        <div>
+          <h2 id="top-picks-heading" className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+            Destaques do momento
           </h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            As oportunidades mais relevantes para o seu perfil agora
+          </p>
         </div>
-        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-          Equilíbrio entre comissão e vendas
-        </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {topThree.map((product, index) => {
-          const medal = MEDALS[index];
           const isCopied = copiedId === product.id;
-
           return (
-            <div
+            <li
               key={product.id}
-              className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 p-3 flex flex-col gap-2.5"
+              className="group flex gap-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 transition-shadow hover:shadow-md"
             >
-              <div className="flex items-start gap-3">
+              <button
+                type="button"
+                onClick={() => onPreview(product)}
+                className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-gray-200 dark:ring-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                aria-label={`Ver detalhes de ${product.name}`}
+              >
+                <HotProductImage
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  iconClassName="h-6 w-6 text-gray-400"
+                />
+                <span className="absolute left-1.5 top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-blue-600 px-1 text-[10px] font-semibold text-white shadow-sm">
+                  {index + 1}
+                </span>
+              </button>
+
+              <div className="flex min-w-0 flex-1 flex-col">
                 <button
                   type="button"
                   onClick={() => onPreview(product)}
-                  className="relative h-16 w-16 shrink-0 rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                  aria-label={`Ver detalhes de ${product.name}`}
+                  className="text-left text-[13px] font-medium leading-snug text-gray-900 dark:text-gray-100 line-clamp-2 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none focus:underline"
                 >
-                  <HotProductImage
-                    src={product.imageUrl ?? (product as unknown as { imagem_url?: string }).imagem_url}
-                    alt={product.name}
-                    className="h-full w-full object-cover"
-                    iconClassName="h-6 w-6 text-gray-400"
-                  />
+                  {product.name}
                 </button>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1.5 mb-1">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${medal.badgeClass}`}
-                    >
-                      {medal.rank} lugar
-                    </span>
-                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
-                      {product.marketplaceName}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onPreview(product)}
-                    className="text-left text-xs font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus:outline-none focus:underline"
-                  >
-                    {product.name}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 rounded-md border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 px-2.5 py-2">
-                <div>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                    Comissão ({formatPercent(product.commissionRate)})
-                  </p>
-                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 tabular-nums">
+                  {formatBRL(product.currentPrice)}
+                </p>
+                <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300">
+                  Comissão{" "}
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     {formatBRL(product.commissionPerSale)}
-                    <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">
-                      /venda
-                    </span>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                    Vendas (30d)
-                  </p>
-                  <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                    {product.salesCount30d !== null
-                      ? `${formatInt(product.salesCount30d)} un.`
-                      : "Sem dados"}
-                  </p>
+                  </span>
+                </p>
+                <div className="mt-auto flex items-center gap-1.5 pt-2">
+                  <a
+                    href={product.affiliateUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-8 flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Abrir link
+                  </a>
+                  <CopyIconButton isCopied={isCopied} onCopy={() => onCopy(product)} name={product.name} size="sm" />
                 </div>
               </div>
-
-              <ValueBar valueScore={product.valueScore} tier={product.tier} />
-
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <a
-                  href={getProductActionUrl(product)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => onCopy(product)}
-                  className="h-9 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>Divulgar</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => onCopy(product)}
-                  aria-label={`Copiar link de ${product.name}`}
-                  className={`h-9 inline-flex items-center justify-center gap-1 px-2.5 rounded-md border text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
-                    isCopied
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
-                      : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  }`}
-                >
-                  {isCopied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      <span>Copiado</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>Copiar</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </section>
+  );
+}
+
+/** Botão quadrado de copiar o link de afiliado. */
+function CopyIconButton({
+  isCopied,
+  onCopy,
+  name,
+  size = "md",
+}: {
+  isCopied: boolean;
+  onCopy: () => void;
+  name: string;
+  size?: "sm" | "md";
+}) {
+  const box = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      aria-label={isCopied ? "Link copiado" : `Copiar link de ${name}`}
+      title={isCopied ? "Link copiado" : "Copiar link de divulgação"}
+      className={`${box} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+        isCopied
+          ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+          : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+      }`}
+    >
+      {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
   );
 }
 
@@ -740,8 +575,25 @@ export function ProfitMatrix({
   );
   const yTicks = [0, 4, 8, 12, 16].filter((v) => v <= maxComm);
 
+  // Sem dados de vendas (ex.: coleta da Magalu) a matriz não tem o que mostrar.
+  if (validProducts.length === 0) return null;
+
   return (
-    <div className="mb-6 rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs">
+    <div className="mb-5 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs">
+      <button
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-expanded={isOpen}
+        className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500/40 rounded-lg"
+      >
+        <span className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <TrendingUp className="h-4 w-4 text-blue-500" /> Matriz comissão × vendas
+          <span className="text-[11px] font-normal text-gray-500 dark:text-gray-400">
+            {validProducts.length} produto{validProducts.length === 1 ? "" : "s"} com dados de vendas
+          </span>
+        </span>
+        {isOpen ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
+      </button>
       {isOpen && (
         <div className="border-t border-gray-200 dark:border-gray-800 p-4">
           {validProducts.length === 0 ? (
@@ -993,7 +845,7 @@ export function ProfitMatrix({
 }
 
 /* =========================================================
-   7. ProductCard — Card de Produto com Métricas e Flags
+   7. ProductCard
 ========================================================= */
 export function ProductCard({
   product,
@@ -1006,137 +858,97 @@ export function ProductCard({
   onCopy: () => void;
   onPreview: () => void;
 }) {
+  const discount = hasDiscount(product);
+
   return (
-    <div className="group rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs hover:shadow-md transition-shadow flex flex-col overflow-hidden">
+    <article className="group h-full flex flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:border-gray-300 dark:hover:border-gray-700">
       <button
         type="button"
         onClick={onPreview}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100 dark:bg-gray-950 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500/50"
+        className="relative aspect-square w-full overflow-hidden bg-white focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500/50"
         aria-label={`Ver detalhes de ${product.name}`}
       >
         <HotProductImage
-          src={product.imageUrl ?? (product as unknown as { imagem_url?: string }).imagem_url}
+          src={product.imageUrl}
           alt={product.name}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          iconClassName="h-10 w-10 text-gray-400 dark:text-gray-600"
+          iconClassName="h-10 w-10 text-gray-300"
         />
-
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-bold shadow-sm">
-          -{product.discountPercent}%
-        </span>
-
-        <span
-          className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-semibold backdrop-blur-sm"
-          title={`Índice de rentabilidade: ${TIER_LABELS[product.tier]}`}
-        >
-          <Flame className="h-3 w-3 text-orange-400" />
-          {product.valueScore !== null ? product.valueScore : "—"}
-        </span>
+        {discount && (
+          <span className="absolute left-3 top-3 inline-flex items-center rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">
+            -{Math.round(product.discountPercent)}%
+          </span>
+        )}
       </button>
 
-      <div className="p-3.5 flex flex-col gap-2.5 flex-1">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-            <span className="font-semibold text-gray-700 dark:text-gray-300">
-              {product.marketplaceName}
-            </span>{" "}
-            · {product.category}
-          </p>
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 mt-0.5 leading-snug">
-            {product.name}
-          </h3>
-        </div>
+      <div className="flex flex-1 flex-col border-t border-gray-100 dark:border-gray-800 p-4">
+        <p className="truncate text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          {product.marketplaceName}
+          {product.category ? ` · ${product.category}` : ""}
+        </p>
+        <h3
+          className="mt-1 text-sm font-medium leading-5 text-gray-900 dark:text-gray-100 line-clamp-2 min-h-10"
+          title={product.name}
+        >
+          {product.name}
+        </h3>
 
-        <div className="flex items-baseline gap-2">
-          <span className="text-lg font-bold text-gray-900 dark:text-gray-100">
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
             {formatBRL(product.currentPrice)}
           </span>
-          <span className="text-[11px] text-gray-400 dark:text-gray-500 line-through">
-            {formatBRL(product.previousPrice)}
+          {discount && (
+            <span className="text-xs text-gray-400 dark:text-gray-500 line-through tabular-nums">
+              {formatBRL(product.previousPrice)}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2">
+          <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Sua comissão</span>
+          <span className="text-right tabular-nums">
+            <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              {formatBRL(product.commissionPerSale)}
+            </span>
+            <span className="ml-1 text-[11px] text-emerald-700/70 dark:text-emerald-400/70">
+              {formatPercent(product.commissionRate)}
+            </span>
           </span>
         </div>
 
-        <div className="rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 p-2.5 space-y-2">
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                Comissão ({formatPercent(product.commissionRate)})
-              </p>
-              <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                {formatBRL(product.commissionPerSale)}
-                <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">
-                  /venda
-                </span>
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                Vendas (30d)
-              </p>
-              <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                {product.salesCount30d !== null
-                  ? `${formatInt(product.salesCount30d)} un.`
-                  : "Sem dados"}
-              </p>
-            </div>
-          </div>
-
-          <ValueBar valueScore={product.valueScore} tier={product.tier} />
-        </div>
+        {product.salesCount30d !== null && (
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+            {formatInt(product.salesCount30d)} vendas em 30 dias
+          </p>
+        )}
 
         {product.flags.length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1">
             {product.flags.map((flag) => (
               <FlagBadge key={flag} flag={flag} />
             ))}
           </div>
         )}
 
-        <p className="text-[10px] text-gray-400 dark:text-gray-500">
-          Atualizado {formatRelative(product.updatedAt)}
-        </p>
-
-        <div className="flex items-center gap-1.5 mt-auto pt-1">
+        <div className="mt-auto flex items-center gap-2 pt-4">
           <a
-            href={getProductActionUrl(product)}
+            href={product.affiliateUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={onCopy}
-            className="h-9 flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            className="h-9 flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>Abrir</span>
+            <span>Abrir link</span>
           </a>
-          <button
-            type="button"
-            onClick={onCopy}
-            className={`h-9 inline-flex items-center justify-center gap-1 px-2.5 rounded-md border text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
-              isCopied
-                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
-                : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-            }`}
-            title="Copiar link de afiliado"
-          >
-            {isCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Copiado</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Copiar</span>
-              </>
-            )}
-          </button>
+          <CopyIconButton isCopied={isCopied} onCopy={onCopy} name={product.name} />
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
 /* =========================================================
-   8. ProductPreviewModal — Detalhes, Quebra do Índice e Simulador
+   8. ProductPreviewModal — detalhes do produto
 ========================================================= */
 export function ProductPreviewModal({
   product,
@@ -1149,7 +961,12 @@ export function ProductPreviewModal({
   isCopied: boolean;
   onCopy: () => void;
 }) {
-  const commissionPct = Math.round(product.commissionScore * 100);
+  const reasons = (product.backendReason ?? "")
+    .split(";")
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => r.charAt(0).toUpperCase() + r.slice(1));
+  const discount = hasDiscount(product);
 
   return (
     <motion.div
@@ -1163,136 +980,136 @@ export function ProductPreviewModal({
       aria-labelledby="preview-modal-title"
     >
       <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
+        initial={{ scale: 0.97, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
+        exit={{ scale: 0.97, opacity: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl"
+        className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl"
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-2 min-w-0">
-            <Flame className="h-4 w-4 text-orange-500 shrink-0" />
-            <h2
-              id="preview-modal-title"
-              className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate"
-            >
-              Detalhes do Produto
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-9 w-9 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-            aria-label="Fechar"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-3 top-3 z-10 h-9 w-9 inline-flex items-center justify-center rounded-md bg-white/90 dark:bg-gray-900/90 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          aria-label="Fechar"
+        >
+          <X className="h-4 w-4" />
+        </button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 p-5">
-          <div className="space-y-3">
-            <div className="rounded-md overflow-hidden border border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-950 aspect-square flex items-center justify-center">
-              <HotProductImage
-                src={product.imageUrl ?? (product as unknown as { imagem_url?: string }).imagem_url}
-                alt={product.name}
-                className="h-full w-full object-cover"
-                iconClassName="h-12 w-12 text-gray-400 dark:text-gray-600"
-                lazy={false}
-              />
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2">
+          <div className="relative flex items-center bg-white sm:rounded-l-xl overflow-hidden">
+            <HotProductImage
+              src={product.imageUrl}
+              alt={product.name}
+              className="aspect-square w-full object-cover"
+              iconClassName="h-12 w-12 text-gray-300"
+              lazy={false}
+            />
+            {discount && (
+              <span className="absolute left-4 top-4 inline-flex items-center rounded-md bg-red-600 px-2 py-0.5 text-xs font-semibold text-white shadow-sm">
+                -{Math.round(product.discountPercent)}%
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-col gap-3">
-            <div>
-              <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                {product.marketplaceName} · {product.category}
+          <div className="flex flex-col gap-4 p-5 sm:p-6">
+            <div className="pr-8">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                {product.marketplaceName}
+                {product.category ? ` · ${product.category}` : ""}
               </p>
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mt-1 leading-snug">
+              <h2
+                id="preview-modal-title"
+                className="mt-1 text-base font-semibold leading-snug text-gray-900 dark:text-gray-100"
+              >
                 {product.name}
-              </h3>
+              </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[11px] font-semibold">
-                -{product.discountPercent}% OFF
-              </span>
-              {product.flags.map((flag) => (
-                <FlagBadge key={flag} flag={flag} />
-              ))}
-            </div>
-
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                {formatBRL(product.currentPrice)}
-              </span>
-              <span className="text-xs text-gray-400 dark:text-gray-500 line-through">
-                {formatBRL(product.previousPrice)}
-              </span>
-            </div>
-
-            <div className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-3 space-y-2.5">
-              {product.valueScore !== null && (
-                <>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-                      Por que este produto?
-                    </span>
-                    <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                      {`${product.valueScore}/100`}
-                    </span>
-                  </div>
-                  <ValueBar valueScore={product.valueScore} tier={product.tier} />
-                </>
-              )}
-
-              <div className="space-y-2 pt-1">
-                <BreakdownRow
-                  label="Comissão"
-                  detail={`${formatPercent(product.commissionRate)} (${formatBRL(
-                    product.commissionPerSale
-                  )}/venda)`}
-                  percent={commissionPct}
-                  barClass="bg-emerald-500"
-                />
-              </div>
-            </div>
-
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Última atualização: {formatRelative(product.updatedAt)}
-            </p>
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-gray-200 dark:border-gray-800">
-              <a
-                href={getProductActionUrl(product)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={onCopy}
-                className="h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span>Abrir link de afiliado</span>
-              </a>
-              <button
-                type="button"
-                onClick={onCopy}
-                className={`h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-md border text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
-                  isCopied
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
-                    : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                }`}
-              >
-                {isCopied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    <span>Link copiado!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copiar link de afiliado</span>
-                  </>
+            <div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 tabular-nums">
+                  {formatBRL(product.currentPrice)}
+                </span>
+                {discount && (
+                  <span className="text-sm text-gray-400 line-through tabular-nums">
+                    {formatBRL(product.previousPrice)}
+                  </span>
                 )}
-              </button>
+              </div>
+              <div className="mt-3 flex items-center justify-between rounded-lg bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3">
+                <div>
+                  <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Sua comissão por venda</p>
+                  <p className="text-[11px] text-emerald-700/70 dark:text-emerald-400/70">
+                    {formatPercent(product.commissionRate)} do valor do produto
+                  </p>
+                </div>
+                <span className="text-xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  {formatBRL(product.commissionPerSale)}
+                </span>
+              </div>
+              {product.salesCount30d !== null && (
+                <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+                  {formatInt(product.salesCount30d)} vendas nos últimos 30 dias
+                  {product.estimatedEarnings30d !== null &&
+                    ` · potencial de ${formatBRL(product.estimatedEarnings30d)}/mês`}
+                </p>
+              )}
+              {product.flags.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {product.flags.map((flag) => (
+                    <FlagBadge key={flag} flag={flag} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {reasons.length > 0 && (
+              <div className="border-t border-gray-100 dark:border-gray-800 pt-4">
+                <p className="text-xs font-semibold text-gray-900 dark:text-gray-100">Por que recomendamos</p>
+                <ul className="mt-2 space-y-1.5">
+                  {reasons.map((r) => (
+                    <li key={r} className="flex items-start gap-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                      <span>{r}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-auto space-y-2 pt-1">
+              <div className="flex gap-2">
+                <a
+                  href={product.affiliateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-10 flex-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  <span>Abrir link</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={onCopy}
+                  className={`h-10 inline-flex items-center justify-center gap-1.5 rounded-md border px-4 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+                    isCopied
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400"
+                      : "bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  <span>{isCopied ? "Copiado" : "Copiar link"}</span>
+                </button>
+              </div>
+              {product.hasAffiliateLink === false && (
+                <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 mt-px" />
+                  Este produto ainda não tem link de divulgação gerado; o botão abre a página do produto.
+                </p>
+              )}
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">
+                Atualizado {formatRelative(product.updatedAt)}
+              </p>
             </div>
           </div>
         </div>
@@ -1301,54 +1118,25 @@ export function ProductPreviewModal({
   );
 }
 
-function BreakdownRow({
-  label,
-  detail,
-  percent,
-  barClass,
-}: {
-  label: string;
-  detail: string;
-  percent: number | null;
-  barClass: string;
-}) {
-  return (
-    <div className="space-y-0.5">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-medium text-gray-700 dark:text-gray-300">{label}</span>
-        <span className="text-gray-500 dark:text-gray-400">{detail}</span>
-      </div>
-      <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden">
-        <div
-          className={`h-full rounded-full ${
-            percent === null ? "bg-gray-300 dark:bg-gray-700" : barClass
-          }`}
-          style={{ width: `${percent === null ? 0 : Math.max(4, percent)}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /* =========================================================
-   Skeleton de Carregamento com a altura aproximada dos cards
+   Skeleton de carregamento com a altura aproximada dos cards
 ========================================================= */
 export function ProductCardSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs flex flex-col overflow-hidden animate-pulse"
+      className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col overflow-hidden animate-pulse"
     >
-      <div className="aspect-[4/3] w-full bg-gray-200 dark:bg-gray-800" />
-      <div className="p-3.5 flex flex-col gap-2.5">
-        <div className="h-3 w-28 rounded bg-gray-200 dark:bg-gray-800" />
+      <div className="aspect-square w-full bg-gray-200 dark:bg-gray-800" />
+      <div className="p-4 flex flex-col gap-2.5">
+        <div className="h-3 w-24 rounded bg-gray-200 dark:bg-gray-800" />
         <div className="h-4 w-full rounded bg-gray-200 dark:bg-gray-800" />
         <div className="h-4 w-3/4 rounded bg-gray-200 dark:bg-gray-800" />
-        <div className="h-6 w-24 rounded bg-gray-200 dark:bg-gray-800" />
-        <div className="h-20 w-full rounded-md bg-gray-100 dark:bg-gray-800/80" />
-        <div className="flex gap-1.5 pt-1">
+        <div className="h-6 w-28 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="h-10 w-full rounded-lg bg-gray-100 dark:bg-gray-800/80" />
+        <div className="flex gap-2 pt-2">
           <div className="h-9 flex-1 rounded-md bg-gray-200 dark:bg-gray-800" />
-          <div className="h-9 w-20 rounded-md bg-gray-200 dark:bg-gray-800" />
+          <div className="h-9 w-9 rounded-md bg-gray-200 dark:bg-gray-800" />
         </div>
       </div>
     </div>

@@ -455,6 +455,44 @@ def _extrair_comissao_texto(texto):
     return Decimal("0.00"), None
 
 
+SELETOR_SELO_COMISSAO = '[data-testid="loyalty-value"]'
+
+
+def capturar_comissao_parceiro(driver, preco_atual=None, espera=6):
+    """Lê o selo verde de comissão que o Parceiro Magalu mostra na página do produto.
+
+    Com a conta de influenciador logada, a página traz `[data-testid="loyalty-value"]`
+    com o valor em R$ da comissão (o mesmo do modal "Comissão"). O texto é lido via
+    textContent, então funciona mesmo com o modal fechado. Retorna (percentual, valor);
+    (0, 0) quando o selo não existe (deslogado, produto sem comissão).
+    """
+    try:
+        WebDriverWait(driver, espera, poll_frequency=0.3).until(
+            lambda d: d.execute_script(
+                "const e=document.querySelector(arguments[0]);return !!(e && e.textContent.trim());",
+                SELETOR_SELO_COMISSAO,
+            )
+        )
+        texto = driver.execute_script(
+            "return document.querySelector(arguments[0]).textContent;", SELETOR_SELO_COMISSAO
+        )
+    except Exception:
+        return Decimal("0.00"), Decimal("0.00")
+
+    valor = _normalizar_valor_monetario(normalizar_preco(texto))
+    if not valor or valor <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    preco_num = _normalizar_valor_monetario(preco_atual)
+    percentual = Decimal("0.00")
+    if preco_num and preco_num > 0:
+        percentual = (valor * Decimal("100") / preco_num).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if percentual > MAX_COMISSAO_PERCENTUAL:
+            # Valor maior que 30% do preço não é comissão (selo leu outra coisa).
+            return Decimal("0.00"), Decimal("0.00")
+    return percentual, valor
+
+
 def _capturar_comissao(driver, preco_atual=None):
     """Captura a comissão exibida pelo Magalu (DOM normal + Shadow DOM)."""
     textos = []
@@ -526,6 +564,9 @@ def _tentativa_gerar_link(driver, url_produto, tentativa):
     preco_anterior, preco_atual = _capturar_precos(driver, url_produto)
     nome_produto = _capturar_nome(driver)
     imagem_url = _capturar_imagem(driver)
+    comissao_selo = capturar_comissao_parceiro(driver, preco_atual)
+    if comissao_selo[1] > 0:
+        log_ok(f"Comissão do Parceiro Magalu: R$ {comissao_selo[1]} ({comissao_selo[0]}%)")
 
     botao = _encontrar_botao_gerar(driver)
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", botao)
@@ -542,7 +583,12 @@ def _tentativa_gerar_link(driver, url_produto, tentativa):
     try:
         link = _capturar_link_apos_clique(driver, links_antes)
         if validar_link_afiliado(link):
-            comissao_porcentagem, comissao_valor = _capturar_comissao(driver, preco_atual)
+            if comissao_selo[1] > 0:
+                # Guarda só o valor em R$: o percentual é derivado do preço na hora de
+                # calcular, e um percentual digitado pelo usuário continua tendo prioridade.
+                comissao_porcentagem, comissao_valor = Decimal("0.00"), comissao_selo[1]
+            else:
+                comissao_porcentagem, comissao_valor = _capturar_comissao(driver, preco_atual)
             log_ok(f"Link de afiliado obtido na tentativa {tentativa}: {link}")
             log_info(f"Comissão capturada: {comissao_porcentagem}% (R$ {comissao_valor})")
             _fechar_modal(driver)

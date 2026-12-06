@@ -270,6 +270,34 @@ class AlertaSistema(models.Model):
         return self.titulo
 
 
+class TaxaComissaoCategoria(models.Model):
+    """Comissão real informada pelo afiliado para uma categoria de um marketplace.
+
+    A Magalu não publica a comissão do Parceiro Magalu nas páginas de produto: o
+    percentual aparece só no painel do afiliado e varia por categoria e nível.
+    Esta tabela guarda o que o próprio usuário copiou do painel.
+    """
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="taxas_comissao")
+    marketplace = models.CharField(max_length=30)
+    categoria = models.CharField(max_length=120)
+    categoria_chave = models.CharField(max_length=120)
+    taxa = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("30.00"))],
+    )
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["owner", "marketplace", "categoria_chave"], name="uniq_taxa_comissao_categoria"),
+        ]
+        ordering = ["marketplace", "categoria"]
+
+    def __str__(self):
+        return f"{self.marketplace} · {self.categoria}: {self.taxa}%"
+
+
 class ProdutoQuente(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="produtos_quentes")
     produto = models.OneToOneField(Produto, on_delete=models.CASCADE, related_name="ranking_quente")
